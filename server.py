@@ -54,6 +54,15 @@ from core.profiles import (
 from core.quota import fetch_profile_quota, refresh_all_quotas, refresh_due_quotas
 from core.router import check_network_preflight, get_recommendations, switch_profile
 from core.state import load_state, update_state
+from core.tunnels import (
+    add_tunnel,
+    delete_tunnel,
+    list_tunnels,
+    set_default_tunnel,
+    start_tunnel,
+    stop_tunnel,
+    test_tunnel,
+)
 from core.updater import apply_git_update, check_all_versions, check_github_repo, get_local_versions
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -215,6 +224,8 @@ class WingHandler(BaseHTTPRequestHandler):
                     "routing_policy": state.get("routing_policy"),
                     "ui_prefs": state.get("ui_prefs"),
                     "products": discover_products(),
+                    "default_tunnel_id": state.get("default_tunnel_id"),
+                    "tunnels": list_tunnels().get("tunnels", []),
                 })
 
             if path == "/api/state":
@@ -237,6 +248,9 @@ class WingHandler(BaseHTTPRequestHandler):
 
             if path == "/api/doctor":
                 return self._send_json(run_doctor())
+
+            if path == "/api/tunnels":
+                return self._send_json(list_tunnels())
 
             if path == "/api/donate":
                 df = ROOT_DIR / "donate.json"
@@ -404,12 +418,34 @@ class WingHandler(BaseHTTPRequestHandler):
             if path == "/api/version-check/update":
                 return self._send_json(apply_git_update())
 
+            if path == "/api/tunnels":
+                raw_input = body.get("raw") or body.get("uri") or body.get("config") or ""
+                res = add_tunnel(raw_input, name=body.get("name"))
+                return self._send_json(res, status=200 if res.get("ok") else 400)
+
+            if path == "/api/tunnels/default":
+                return self._send_json(set_default_tunnel(body.get("tunnel_id")))
+
             if path.startswith("/api/login/session/") and path.endswith("/code"):
                 sid = path.split("/")[-2]
                 res = submit_cli_login_code(sid, body.get("code", ""))
                 return self._send_json(res)
 
             parts = [p for p in path.split("/") if p]
+            if len(parts) == 4 and parts[0] == "api" and parts[1] == "tunnels":
+                tid = urllib.parse.unquote(parts[2])
+                action = parts[3]
+                if action == "start":
+                    res = start_tunnel(tid)
+                    return self._send_json(res, status=200 if res.get("ok") else 400)
+                if action == "stop":
+                    return self._send_json(stop_tunnel(tid))
+                if action == "test":
+                    return self._send_json(test_tunnel(tid))
+                if action == "delete":
+                    res = delete_tunnel(tid)
+                    return self._send_json(res, status=200 if res.get("ok") else 404)
+
             if len(parts) == 4 and parts[0] == "api" and parts[1] == "profiles":
                 name = urllib.parse.unquote(parts[2])
                 action = parts[3]
@@ -487,7 +523,7 @@ class WingHandler(BaseHTTPRequestHandler):
                     allowed = (
                         "label", "color", "group", "tags", "priority",
                         "enabled_in_rotation", "default_target", "cooldown_until",
-                        "proxy_url", "notes",
+                        "proxy_url", "tunnel_id", "notes",
                     )
                     for k in allowed:
                         if k in body:

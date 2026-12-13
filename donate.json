@@ -2,8 +2,10 @@
   "enabled": true,
   "title_en": "Support Antigravity Wing",
   "title_fa": "حمایت از آنتی‌گراویتی وینگ",
+  "title_ru": "Поддержать Antigravity Wing",
   "subtitle_en": "If Antigravity Wing helps your workflow, you can support its development.",
   "subtitle_fa": "اگر این ابزار برایتان مفید بوده، می‌توانید از توسعه‌ی آن حمایت کنید.",
+  "subtitle_ru": "Если Antigravity Wing помогает вам в работе, вы можете поддержать развитие проекта.",
   "bank_card": {
     "number": "6219861903885910",
     "holder": "محمد پارسا شاه حسینی"

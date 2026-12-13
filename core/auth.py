@@ -74,8 +74,12 @@ def build_profile_env(profile_name: str, proxy_override: Optional[str] = None) -
 
     proxy_url = proxy_override
     if proxy_url is None:
-        st = load_state()
-        proxy_url = ((st.get("profiles_meta") or {}).get(profile_name) or {}).get("proxy_url")
+        try:
+            from .tunnels import resolve_proxy_for_profile
+            proxy_url = resolve_proxy_for_profile(profile_name)
+        except Exception:
+            st = load_state()
+            proxy_url = ((st.get("profiles_meta") or {}).get(profile_name) or {}).get("proxy_url")
     if proxy_url and str(proxy_url).strip():
         px = str(proxy_url).strip()
         for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):

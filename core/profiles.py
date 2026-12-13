@@ -302,6 +302,7 @@ def list_profiles_detailed(include_sizes: bool = False) -> List[Dict[str, Any]]:
             "default_target": "auto",
             "cooldown_until": None,
             "proxy_url": "",
+            "tunnel_id": None,
             "notes": "",
             **(meta_map.get(name) or {}),
         }
@@ -743,6 +744,8 @@ def launch_profile(
 
     if workspace and Path(workspace).exists():
         forward_args.append(workspace)
+    if env.get("HTTPS_PROXY"):
+        forward_args.append(f"--proxy-server={env['HTTPS_PROXY']}")
     if extra_args:
         forward_args.extend(extra_args)
 

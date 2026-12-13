@@ -1,5 +1,7 @@
+import base64
 import json
 import os
+import socket
 import sqlite3
 import sys
 import tempfile
@@ -7,7 +9,7 @@ import threading
 import unittest
 import urllib.request
 from datetime import datetime, timedelta, timezone
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -15,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import mcp_server
-from core import auth, conversations, paths, profiles, quota, router, state, updater
+from core import auth, conversations, paths, profiles, quota, router, state, tunnels, updater
 from server import WingHandler
 
 
@@ -223,6 +225,206 @@ class AntigravityWingTests(unittest.TestCase):
             self.assertTrue((app_bundle / "Contents" / "Info.plist").exists())
             self.assertTrue((app_bundle / "Contents" / "MacOS" / "run").exists())
             self.assertIn("compdef", profiles.get_completion_script("zsh"))
+
+    def test_tunnel_parsers_and_sing_box_builder(self):
+        t_http = tunnels.parse_tunnel_input("http://alice:sec@127.0.0.1:8888", name="ProxyHTTP")
+        self.assertEqual(t_http["kind"], "http")
+        self.assertEqual(t_http["port"], 8888)
+
+        t_socks = tunnels.parse_tunnel_input("socks5h://127.0.0.1:1080", name="SocksLocal")
+        self.assertEqual(t_socks["kind"], "socks5")
+
+        vless_uri = "vless://11111111-1111-1111-1111-111111111111@v.example.com:443?security=reality&sni=cdn.example.com&pbk=PUBKEY123&sid=ab12&type=grpc&serviceName=tun#Germany"
+        t_vless = tunnels.parse_tunnel_input(vless_uri)
+        self.assertEqual(t_vless["kind"], "vless")
+        self.assertEqual(t_vless["name"], "Germany")
+        sb_vless = tunnels._build_sing_box_config(t_vless, 18080)
+        self.assertEqual(sb_vless["inbounds"][0]["listen_port"], 18080)
+        self.assertEqual(sb_vless["outbounds"][0]["tls"]["reality"]["public_key"], "PUBKEY123")
+        self.assertEqual(sb_vless["outbounds"][0]["transport"]["type"], "grpc")
+
+        vm_payload = base64.b64encode(json.dumps({
+            "v": "2", "ps": "VMNode", "add": "vm.example.com", "port": "443",
+            "id": "22222222-2222-2222-2222-222222222222", "net": "ws", "tls": "tls", "path": "/ws", "host": "vm.example.com",
+        }).encode("utf-8")).decode("ascii")
+        t_vmess = tunnels.parse_tunnel_input(f"vmess://{vm_payload}")
+        self.assertEqual(t_vmess["kind"], "vmess")
+        sb_vm = tunnels._build_sing_box_config(t_vmess, 18081)
+        self.assertEqual(sb_vm["outbounds"][0]["transport"]["path"], "/ws")
+
+        t_tr = tunnels.parse_tunnel_input("trojan://mypwd@tr.example.com:443?sni=tr.example.com#TrNode")
+        self.assertEqual(t_tr["kind"], "trojan")
+        sb_tr = tunnels._build_sing_box_config(t_tr, 18082)
+        self.assertEqual(sb_tr["outbounds"][0]["password"], "mypwd")
+
+        ss_cred = base64.b64encode(b"aes-256-gcm:sspass").decode("ascii").rstrip("=")
+        t_ss = tunnels.parse_tunnel_input(f"ss://{ss_cred}@ss.example.com:8388#SSNode")
+        self.assertEqual(t_ss["kind"], "shadowsocks")
+        self.assertEqual(t_ss["method"], "aes-256-gcm")
+        self.assertEqual(t_ss["password"], "sspass")
+
+        wg_conf = (
+            "[Interface]\nPrivateKey = PRIVKEY=\nAddress = 10.7.0.2/32\nMTU = 1280\n\n"
+            "[Peer]\nPublicKey = PEERKEY=\nEndpoint = wg.example.com:51820\nReserved = 1, 2, 3\n"
+        )
+        t_wg = tunnels.parse_tunnel_input(wg_conf, name="WarpWG")
+        self.assertEqual(t_wg["kind"], "wireguard")
+        sb_wg = tunnels._build_sing_box_config(t_wg, 18083)
+        self.assertEqual(sb_wg["outbounds"][0]["type"], "wireguard")
+        self.assertEqual(sb_wg["outbounds"][0]["reserved"], [1, 2, 3])
+
+        ovpn = "client\ndev tun\nproto udp\nremote vpn.example.com 1194\n"
+        t_ov = tunnels.parse_tunnel_input(ovpn, name="CorpVPN")
+        self.assertEqual(t_ov["kind"], "openvpn")
+
+    def test_socks5_bridge_api_and_profile_tunnel_binding(self):
+        class EchoHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b"hello-via-bridge"
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            def log_message(self, *args):
+                return
+
+        target_srv = ThreadingHTTPServer(("127.0.0.1", 0), EchoHandler)
+        target_port = target_srv.server_address[1]
+        threading.Thread(target=target_srv.serve_forever, daemon=True).start()
+
+        # Minimal local SOCKS5 server forwarding domain/IP CONNECT to loopback
+        socks_srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        socks_srv.bind(("127.0.0.1", 0))
+        socks_srv.listen(4)
+        socks_port = socks_srv.getsockname()[1]
+        stop_socks = threading.Event()
+
+        def _serve_socks():
+            socks_srv.settimeout(0.2)
+            while not stop_socks.is_set():
+                try:
+                    c, _ = socks_srv.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                def _handle(cli):
+                    rem = None
+                    try:
+                        cli.recv(16)
+                        cli.sendall(b"\x05\x00")
+                        hdr = cli.recv(4)
+                        atyp = hdr[3]
+                        if atyp == 1:
+                            host = socket.inet_ntoa(cli.recv(4))
+                        elif atyp == 3:
+                            ln = cli.recv(1)[0]
+                            host = cli.recv(ln).decode("utf-8")
+                        else:
+                            cli.close()
+                            return
+                        port_b = cli.recv(2)
+                        dport = int.from_bytes(port_b, "big")
+                        rem = socket.create_connection((host, dport), timeout=3)
+                        cli.sendall(b"\x05\x00\x00\x01\x00\x00\x00\x00\x00\x00")
+                        def _pipe(a, b):
+                            try:
+                                while True:
+                                    d = a.recv(4096)
+                                    if not d:
+                                        break
+                                    b.sendall(d)
+                            except OSError:
+                                pass
+                            finally:
+                                try:
+                                    b.shutdown(socket.SHUT_WR)
+                                except OSError:
+                                    pass
+                        t1 = threading.Thread(target=_pipe, args=(cli, rem), daemon=True)
+                        t2 = threading.Thread(target=_pipe, args=(rem, cli), daemon=True)
+                        t1.start(); t2.start(); t1.join(timeout=2); t2.join(timeout=2)
+                    except OSError:
+                        pass
+                    finally:
+                        cli.close()
+                        if rem is not None:
+                            rem.close()
+                threading.Thread(target=_handle, args=(c,), daemon=True).start()
+
+        threading.Thread(target=_serve_socks, daemon=True).start()
+
+        profiles.create_profile("tun-bound")
+        profiles.create_profile("tun-direct")
+
+        api_srv = ThreadingHTTPServer(("127.0.0.1", 0), WingHandler)
+        api_port = api_srv.server_address[1]
+        threading.Thread(target=api_srv.serve_forever, daemon=True).start()
+
+        tid = None
+        try:
+            req_add = urllib.request.Request(
+                f"http://127.0.0.1:{api_port}/api/tunnels",
+                data=json.dumps({"raw": f"socks5h://127.0.0.1:{socks_port}", "name": "MockSocks"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_add, timeout=5) as r:
+                added = json.loads(r.read().decode("utf-8"))
+            self.assertTrue(added["ok"])
+            tid = added["id"]
+
+            # Set global default and verify Direct bypass vs bound profile
+            req_def = urllib.request.Request(
+                f"http://127.0.0.1:{api_port}/api/tunnels/default",
+                data=json.dumps({"tunnel_id": tid}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_def, timeout=5) as r:
+                self.assertTrue(json.loads(r.read().decode("utf-8"))["ok"])
+
+            req_meta = urllib.request.Request(
+                f"http://127.0.0.1:{api_port}/api/profiles/tun-direct/meta",
+                data=json.dumps({"tunnel_id": "__none__"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="PATCH",
+            )
+            with urllib.request.urlopen(req_meta, timeout=5) as r:
+                self.assertEqual(json.loads(r.read().decode("utf-8"))["meta"]["tunnel_id"], "__none__")
+
+            env_bound = auth.build_profile_env("tun-bound")
+            local_px = env_bound.get("HTTPS_PROXY")
+            self.assertTrue(local_px and local_px.startswith("http://127.0.0.1:"))
+
+            env_direct = auth.build_profile_env("tun-direct")
+            self.assertNotIn("HTTPS_PROXY", env_direct)
+
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": local_px}))
+            with opener.open(f"http://127.0.0.1:{target_port}/ping", timeout=5) as r:
+                self.assertEqual(r.read(), b"hello-via-bridge")
+
+            mcp_tunnels = mcp_server._handle_tool("list_tunnels_and_engines", {})
+            self.assertTrue(any(t["id"] == tid and t["running"] for t in mcp_tunnels["tunnels"]))
+
+            req_del = urllib.request.Request(
+                f"http://127.0.0.1:{api_port}/api/tunnels/{tid}/delete",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_del, timeout=5) as r:
+                self.assertTrue(json.loads(r.read().decode("utf-8"))["ok"])
+            tid = None
+        finally:
+            if tid:
+                tunnels.stop_tunnel(tid)
+            stop_socks.set()
+            socks_srv.close()
+            api_srv.shutdown()
+            api_srv.server_close()
+            target_srv.shutdown()
+            target_srv.server_close()
 
 
 if __name__ == "__main__":

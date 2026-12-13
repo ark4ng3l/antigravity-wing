@@ -5,6 +5,7 @@ const I18N = {
     nav_convos: 'Conversations',
     nav_analytics: 'Storage & Usage',
     nav_routing: 'Policy & Bindings',
+    nav_tunnels: 'Tunnels & Proxies',
     nav_doctor: 'System & Updates',
     nav_history: 'Switch History',
     lbl_surfaces: 'SURFACES',
@@ -24,6 +25,20 @@ const I18N = {
     sub_convos: 'Cross-surface explorer for Antigravity App, IDE, and agy CLI',
     hdr_analytics: 'Storage & Usage',
     hdr_routing: 'Policy & Bindings',
+    hdr_tunnels: 'Tunnels & Proxies',
+    sub_tunnels: 'Import HTTP, SOCKS5, V2Ray / Xray (VLESS, VMess, Trojan, SS), WireGuard, or OpenVPN configs',
+    btn_refresh_tunnels: 'Refresh Engines',
+    hdr_add_tunnel: 'Add Tunnel / Proxy',
+    btn_import_file: 'Load .conf / .ovpn',
+    btn_add_tunnel: 'Import Tunnel',
+    hint_tunnel_engines: 'HTTP & SOCKS5 work built-in. VLESS / VMess / Trojan / SS / WireGuard use sing-box or xray.',
+    th_tunnel_name: 'Name',
+    th_tunnel_proto: 'Protocol / Host',
+    th_tunnel_endpoint: 'Status & Local Proxy',
+    th_tunnel_check: 'Last Check',
+    th_tunnel_default: 'Default',
+    th_tunnel_actions: 'Actions',
+    lbl_bound_tunnel: 'Bound Tunnel / VPN (optional)',
     hdr_doctor: 'System, Diagnostics & Updates',
     hdr_github_ver: 'GitHub Version & Release Tracker',
     hdr_history: 'Switch History',
@@ -40,6 +55,7 @@ const I18N = {
     nav_convos: 'چت‌های سراسری',
     nav_analytics: 'فضا و آمار مصرف',
     nav_routing: 'قوانین و قالب‌ها',
+    nav_tunnels: 'تانل‌ها و پروکسی',
     nav_doctor: 'سیستم و آپدیت',
     nav_history: 'تاریخچه سوییچ',
     lbl_surfaces: 'محصولات شناسایی‌شده',
@@ -59,6 +75,20 @@ const I18N = {
     sub_convos: 'جستجو، پیش‌نمایش، کپی، فورک و بازیابی بین همه محصولات',
     hdr_analytics: 'تحلیل فضا و میزان مصرف',
     hdr_routing: 'سیاست Failover و قالب‌ها',
+    hdr_tunnels: 'تانل‌ها، VPN و پروکسی',
+    sub_tunnels: 'پشتیبانی از V2Ray/Xray (VLESS، VMess، Trojan، SS)، WireGuard، OpenVPN، SOCKS5 و HTTP',
+    btn_refresh_tunnels: 'بروزرسانی موتورها',
+    hdr_add_tunnel: 'افزودن تانل یا پروکسی جدید',
+    btn_import_file: 'انتخاب فایل .conf / .ovpn',
+    btn_add_tunnel: 'ثبت و ایمپورت تانل',
+    hint_tunnel_engines: 'HTTP و SOCKS5 به صورت داخلی فعال‌اند. لینک‌های V2Ray و WireGuard از sing-box یا xray استفاده می‌کنند.',
+    th_tunnel_name: 'نام',
+    th_tunnel_proto: 'پروتکل / سرور',
+    th_tunnel_endpoint: 'وضعیت و آدرس لوکال',
+    th_tunnel_check: 'آخرین تست',
+    th_tunnel_default: 'پیش‌فرض',
+    th_tunnel_actions: 'عملیات',
+    lbl_bound_tunnel: 'تانل / VPN اختصاصی پروفایل (اختیاری)',
     hdr_doctor: 'سلامت سیستم، پراکسی و آپدیت گیت‌هاب',
     hdr_github_ver: 'بررسی نسخه و آپدیت از گیت‌هاب',
     hdr_history: 'تاریخچه تغییر اکانت‌ها',
@@ -69,7 +99,60 @@ const I18N = {
     ph_search_profiles: 'جستجو بر اساس نام، ایمیل، تگ یا گروه...',
     ph_ws: 'مسیر اختیاری پروژه...',
   },
+  ru: {
+    brand_title: 'Antigravity Wing',
+    nav_profiles: 'Аккаунты и квоты',
+    nav_convos: 'Чаты и история',
+    nav_analytics: 'Хранилище и статистика',
+    nav_routing: 'Политики и привязки',
+    nav_tunnels: 'Туннели и прокси',
+    nav_doctor: 'Система и обновления',
+    nav_history: 'Журнал переключений',
+    lbl_surfaces: 'ПРОДУКТЫ',
+    lbl_network: 'ПОДКЛЮЧЕНИЕ',
+    lbl_strategy: 'Стратегия',
+    lbl_target: 'Цель запуска',
+    lbl_workspace: 'Рабочая папка',
+    lbl_carry: 'Перенести чат',
+    btn_refresh_due: 'Обновить устаревшие',
+    btn_refresh_all: 'Обновить все',
+    btn_next_rr: 'Следующий (RR)',
+    btn_smart_switch: 'Умное перекл.',
+    hdr_profiles: 'Аккаунты и квоты',
+    sub_profiles: 'Изолированные профили, пулы квот и запуск App / IDE / agy CLI',
+    btn_new_profile: '+ Новый профиль',
+    hdr_convos: 'Чаты по всем профилям',
+    sub_convos: 'Поиск, предпросмотр, копирование и ветвление между App, IDE и CLI',
+    hdr_analytics: 'Диск и статистика использования',
+    hdr_routing: 'Политики и шаблоны профилей',
+    hdr_tunnels: 'Туннели, VPN и прокси',
+    sub_tunnels: 'Импорт HTTP, SOCKS5, V2Ray / Xray (VLESS, VMess, Trojan, SS), WireGuard и OpenVPN',
+    btn_refresh_tunnels: 'Обновить движки',
+    hdr_add_tunnel: 'Добавить туннель / прокси',
+    btn_import_file: 'Загрузить .conf / .ovpn',
+    btn_add_tunnel: 'Импортировать туннель',
+    hint_tunnel_engines: 'HTTP и SOCKS5 работают из коробки. VLESS / VMess / Trojan / SS / WireGuard используют sing-box или xray.',
+    th_tunnel_name: 'Название',
+    th_tunnel_proto: 'Протокол / Хост',
+    th_tunnel_endpoint: 'Статус и локальный прокси',
+    th_tunnel_check: 'Последняя проверка',
+    th_tunnel_default: 'По умолчанию',
+    th_tunnel_actions: 'Действия',
+    lbl_bound_tunnel: 'Привязанный туннель / VPN (опционально)',
+    hdr_doctor: 'Система, диагностика и обновления',
+    hdr_github_ver: 'Версии GitHub и отслеживание релизов',
+    hdr_history: 'История переключений',
+    btn_donate: 'Поддержать проект',
+    btn_layout: 'Вид списка',
+    btn_recovery: 'Корзина',
+    btn_import_zip: 'Импорт .zip',
+    ph_search_profiles: 'Поиск по профилю, email, тегу или группе...',
+    ph_ws: 'Необязательный путь к проекту...',
+  },
 };
+
+const LANG_ORDER = ['en', 'fa', 'ru'];
+const pickLang = (lang, map) => map[lang] ?? map.en;
 
 const SVG = {
   play: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
@@ -156,10 +239,11 @@ window.toggleCardMenu = (name, ev) => {
 };
 
 function applyLanguage(lang) {
-  const dict = I18N[lang] || I18N.en;
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
-  document.getElementById('btn-lang-toggle').textContent = lang === 'fa' ? 'EN' : 'FA';
+  const active = LANG_ORDER.includes(lang) ? lang : 'en';
+  const dict = I18N[active] || I18N.en;
+  document.documentElement.lang = active;
+  document.documentElement.dir = active === 'fa' ? 'rtl' : 'ltr';
+  document.getElementById('btn-lang-toggle').textContent = active.toUpperCase();
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (!dict[key]) return;
@@ -190,11 +274,11 @@ function renderRecommendations(recs) {
     bar.classList.add('hidden');
     return;
   }
-  const isFa = (stateCache.ui_prefs?.language || 'en') === 'fa';
+  const lang = stateCache.ui_prefs?.language || 'en';
   bar.classList.remove('hidden');
   bar.innerHTML = `
-    <span style="color:var(--text-3); font-weight:600; font-size:11.5px;">${isFa ? 'پیشنهاد هوشمند' : 'RECOMMENDED'}</span>
-    ${recs.best_overall ? `<button class="btn btn-sm btn-outline" onclick="launchOne('${escHtml(recs.best_overall)}', document.getElementById('target-select').value)">${isFa ? 'بهترین کلی:' : 'Overall:'} <strong dir="ltr">${escHtml(recs.best_overall)}</strong></button>` : ''}
+    <span style="color:var(--text-3); font-weight:600; font-size:11.5px;">${pickLang(lang, { en: 'RECOMMENDED', fa: 'پیشنهاد هوشمند', ru: 'РЕКОМЕНДУЕМ' })}</span>
+    ${recs.best_overall ? `<button class="btn btn-sm btn-outline" onclick="launchOne('${escHtml(recs.best_overall)}', document.getElementById('target-select').value)">${pickLang(lang, { en: 'Overall:', fa: 'بهترین کلی:', ru: 'Лучший:' })} <strong dir="ltr">${escHtml(recs.best_overall)}</strong></button>` : ''}
     ${recs.best_gemini ? `<button class="btn btn-sm btn-ghost" onclick="launchOne('${escHtml(recs.best_gemini)}', document.getElementById('target-select').value)">Gemini: <strong dir="ltr">${escHtml(recs.best_gemini)}</strong></button>` : ''}
     ${recs.best_claude ? `<button class="btn btn-sm btn-ghost" onclick="launchOne('${escHtml(recs.best_claude)}', document.getElementById('target-select').value)">Claude/GPT: <strong dir="ltr">${escHtml(recs.best_claude)}</strong></button>` : ''}
   `;
@@ -209,20 +293,20 @@ function renderProfiles() {
   const hFilter = document.getElementById('prof-health-filter').value;
   const gFilter = document.getElementById('prof-group-filter').value;
 
-  const isFa = (stateCache.ui_prefs?.language || 'en') === 'fa';
+  const lang = stateCache.ui_prefs?.language || 'en';
   const allProfiles = stateCache.profiles || [];
   const groups = [...new Set(allProfiles.map((p) => p.meta?.group || 'General'))];
   const gSel = document.getElementById('prof-group-filter');
-  gSel.innerHTML = `<option value="">${isFa ? 'همه گروه‌ها' : 'All Groups'}</option>` + groups.map((g) => `<option value="${escHtml(g)}">${escHtml(g)}</option>`).join('');
+  gSel.innerHTML = `<option value="">${pickLang(lang, { en: 'All Groups', fa: 'همه گروه‌ها', ru: 'Все группы' })}</option>` + groups.map((g) => `<option value="${escHtml(g)}">${escHtml(g)}</option>`).join('');
   gSel.value = gFilter;
   const hSel = document.getElementById('prof-health-filter');
   if (hSel && hSel.options.length >= 6) {
-    hSel.options[0].textContent = isFa ? 'همه وضعیت‌ها' : 'All Statuses';
-    hSel.options[1].textContent = isFa ? 'سالم' : 'Healthy';
-    hSel.options[2].textContent = isFa ? 'نیازمند رفرش' : 'Stale / Unfetched';
-    hSel.options[3].textContent = isFa ? 'کول‌داون' : 'Cooldown';
-    hSel.options[4].textContent = isFa ? 'نیازمند لاگین' : 'Needs Login';
-    hSel.options[5].textContent = isFa ? 'غیرفعال' : 'Disabled';
+    hSel.options[0].textContent = pickLang(lang, { en: 'All Statuses', fa: 'همه وضعیت‌ها', ru: 'Все статусы' });
+    hSel.options[1].textContent = pickLang(lang, { en: 'Healthy', fa: 'سالم', ru: 'Здоров' });
+    hSel.options[2].textContent = pickLang(lang, { en: 'Stale / Unfetched', fa: 'نیازمند رفرش', ru: 'Устарел' });
+    hSel.options[3].textContent = pickLang(lang, { en: 'Cooldown', fa: 'کول‌داون', ru: 'Ожидание' });
+    hSel.options[4].textContent = pickLang(lang, { en: 'Needs Login', fa: 'نیازمند لاگین', ru: 'Нужен вход' });
+    hSel.options[5].textContent = pickLang(lang, { en: 'Disabled', fa: 'غیرفعال', ru: 'Отключён' });
   }
 
   const filtered = allProfiles.filter((p) => {
@@ -252,7 +336,7 @@ function renderProfiles() {
           ${b5 ? `
             <div class="quota-row">
               <div class="quota-meta">
-                <span>${isFa ? 'سهمیه ۵ ساعته' : '5-Hour Limit'}</span>
+                <span>${pickLang(lang, { en: '5-Hour Limit', fa: 'سهمیه ۵ ساعته', ru: 'Лимит 5 ч' })}</span>
                 <span dir="ltr"><span class="quota-pct">${b5.remaining_percent ?? '-'}%</span> ${b5.seconds_until_reset != null ? '• ' + fmtCountdown(b5.seconds_until_reset) : ''}${escHtml(burnText)}</span>
               </div>
               <div class="bar-bg"><div class="bar-fill ${barClass(b5.remaining_percent)}" style="width:${b5.remaining_percent ?? 0}%"></div></div>
@@ -261,7 +345,7 @@ function renderProfiles() {
           ${bw ? `
             <div class="quota-row">
               <div class="quota-meta">
-                <span>${isFa ? 'سهمیه هفتگی' : 'Weekly Limit'}</span>
+                <span>${pickLang(lang, { en: 'Weekly Limit', fa: 'سهمیه هفتگی', ru: 'Недельный' })}</span>
                 <span dir="ltr"><span class="quota-pct">${bw.remaining_percent ?? '-'}%</span> ${bw.seconds_until_reset != null ? '• ' + fmtCountdown(bw.seconds_until_reset) : ''}</span>
               </div>
               <div class="bar-bg"><div class="bar-fill ${barClass(bw.remaining_percent)}" style="width:${bw.remaining_percent ?? 0}%"></div></div>
@@ -286,6 +370,17 @@ function renderProfiles() {
       p.health === 'disabled' ? '<span class="tag">Disabled</span>' : '';
 
     const tagsHtml = (p.meta?.tags || []).map((t) => `<span class="tag" dir="ltr">#${escHtml(t)}</span>`).join('');
+    let netBadge = '';
+    if (p.meta?.proxy_url) {
+      netBadge = ' · Proxy';
+    } else if (p.meta?.tunnel_id && p.meta.tunnel_id !== '__none__') {
+      const boundT = (stateCache.tunnels || []).find((t) => t.id === p.meta.tunnel_id);
+      netBadge = boundT ? ` · VPN: ${boundT.name}` : ' · Tunnel';
+    } else if (p.meta?.tunnel_id === '__none__') {
+      netBadge = ' · Direct';
+    } else if (stateCache.default_tunnel_id) {
+      netBadge = ' · Global VPN';
+    }
 
     return `
       <div class="profile-card">
@@ -299,7 +394,7 @@ function renderProfiles() {
               ${healthBadge}
               ${tagsHtml}
             </div>
-            <div class="profile-email" dir="ltr">${escHtml(p.email || (isFa ? 'ایمیل ثبت نشده' : 'No email detected'))}${p.meta?.proxy_url ? ' · Proxy' : ''}</div>
+            <div class="profile-email" dir="ltr">${escHtml(p.email || pickLang(lang, { en: 'No email detected', fa: 'ایمیل ثبت نشده', ru: 'Email не найден' }))}${escHtml(netBadge)}</div>
           </div>
           <span class="tag tabular" dir="ltr">${p.convo_count} ${p.convo_count === 1 ? 'chat' : 'chats'}</span>
         </div>
@@ -333,7 +428,7 @@ function renderProfiles() {
         <div class="card-footer">
           <label class="toggle-check">
             <input type="checkbox" ${inRotation ? 'checked' : ''} onchange="toggleRotation('${escHtml(p.name)}', this.checked)" />
-            <span>${isFa ? 'فعال در چرخش' : 'Active in rotation'}</span>
+            <span>${pickLang(lang, { en: 'Active in rotation', fa: 'فعال در چرخش', ru: 'В ротации' })}</span>
           </label>
           <span class="tabular" dir="ltr">${q.fetched_at ? (q.is_due ? 'Stale · ' : '') + q.fetched_at.slice(11, 16) + ' UTC' : ''}</span>
         </div>
@@ -664,6 +759,17 @@ window.openEditMetaModal = (name) => {
   document.getElementById('meta-tags').value = (m.tags || []).join(', ');
   document.getElementById('meta-target').value = m.default_target || 'auto';
   document.getElementById('meta-priority').value = m.priority ?? 10;
+
+  const tSel = document.getElementById('meta-tunnel');
+  if (tSel) {
+    const defId = stateCache.default_tunnel_id;
+    const defObj = (stateCache.tunnels || []).find((t) => t.id === defId);
+    const defLabel = defObj ? `Follow Global Default (${defObj.name})` : 'Follow Global Default Tunnel';
+    tSel.innerHTML = `<option value="">${escHtml(defLabel)}</option><option value="__none__">Direct (Bypass Global Tunnel)</option>` +
+      (stateCache.tunnels || []).map((t) => `<option value="${escHtml(t.id)}">${escHtml(t.name)} [${escHtml(t.kind)}]</option>`).join('');
+    tSel.value = m.tunnel_id || '';
+  }
+
   document.getElementById('meta-proxy').value = m.proxy_url || '';
   document.getElementById('meta-notes').value = m.notes || '';
   openModal('modal-edit-meta');
@@ -773,12 +879,14 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
     if (tab === 'convos') loadConvos();
     if (tab === 'analytics') loadAnalytics();
     if (tab === 'routing' || tab === 'history') loadRoutingAndHistory();
+    if (tab === 'tunnels') loadTunnels();
     if (tab === 'doctor') loadDoctor();
   });
 });
 
 document.getElementById('btn-lang-toggle').addEventListener('click', async () => {
-  const next = (stateCache.ui_prefs?.language || 'en') === 'en' ? 'fa' : 'en';
+  const cur = stateCache.ui_prefs?.language || 'en';
+  const next = LANG_ORDER[(LANG_ORDER.indexOf(cur) + 1) % LANG_ORDER.length];
   await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ ui_prefs: { language: next } }) });
   stateCache.ui_prefs = { ...(stateCache.ui_prefs || {}), language: next };
   applyLanguage(next);
@@ -902,6 +1010,7 @@ document.getElementById('btn-save-meta').addEventListener('click', async () => {
         tags,
         default_target: document.getElementById('meta-target').value,
         priority: Number(document.getElementById('meta-priority').value || 10),
+        tunnel_id: document.getElementById('meta-tunnel')?.value || null,
         proxy_url: document.getElementById('meta-proxy').value.trim(),
         notes: document.getElementById('meta-notes').value.trim(),
       }),
@@ -1142,9 +1251,9 @@ document.getElementById('btn-open-donate').addEventListener('click', async () =>
     const data = await api('/api/donate');
     const lang = stateCache.ui_prefs?.language || 'en';
     document.getElementById('donate-modal-title').textContent =
-      lang === 'fa' ? (data.title_fa || data.title_en) : (data.title_en || data.title_fa);
+      lang === 'fa' ? (data.title_fa || data.title_en) : lang === 'ru' ? (data.title_ru || data.title_en) : (data.title_en || data.title_fa);
     document.getElementById('donate-modal-subtitle').textContent =
-      lang === 'fa' ? (data.subtitle_fa || data.subtitle_en) : (data.subtitle_en || data.subtitle_fa);
+      lang === 'fa' ? (data.subtitle_fa || data.subtitle_en) : lang === 'ru' ? (data.subtitle_ru || data.subtitle_en) : (data.subtitle_en || data.subtitle_fa);
 
     const parts = [];
     const card = data.bank_card || {};
@@ -1154,7 +1263,7 @@ document.getElementById('btn-open-donate').addEventListener('click', async () =>
       parts.push(`
         <div class="donate-card-box">
           <div class="quota-meta">
-            <span>${lang === 'fa' ? 'کارت بانکی' : 'Bank Card'}</span>
+            <span>${pickLang(lang, { en: 'Bank Card', fa: 'کارت بانکی', ru: 'Банковская карта' })}</span>
             <strong style="color:var(--text)">${escHtml(card.holder || '')}</strong>
           </div>
           <div class="copy-row" style="align-items:center;">
@@ -1185,6 +1294,137 @@ document.getElementById('btn-open-donate').addEventListener('click', async () =>
 
     document.getElementById('donate-modal-body').innerHTML = parts.join('') || '<div class="subtitle">No donation methods configured.</div>';
     openModal('modal-donate');
+  } catch (e) { toast(e.message, true); }
+});
+
+async function loadTunnels() {
+  try {
+    const data = await api('/api/tunnels');
+    stateCache.tunnels = data.tunnels || [];
+    stateCache.default_tunnel_id = data.default_tunnel_id || null;
+
+    const engBar = document.getElementById('tunnel-engines-bar');
+    if (engBar) {
+      const labels = {
+        python_bridge: 'HTTP / SOCKS5 Bridge',
+        sing_box: 'sing-box (V2Ray + WireGuard)',
+        xray: 'xray-core (V2Ray)',
+        wireguard: 'WireGuard CLI',
+        openvpn: 'OpenVPN CLI',
+      };
+      engBar.innerHTML = `<span style="color:var(--text-3); font-weight:600; font-size:11.5px;">ENGINES</span>` +
+        Object.entries(data.engines || {}).map(([k, v]) => `
+          <span class="tag" title="${escHtml(v.path || 'Not installed on PATH')}">
+            <span class="dot ${v.installed ? 'ok' : 'off'}"></span>
+            ${escHtml(labels[k] || k)}
+          </span>
+        `).join('');
+    }
+
+    const tbody = document.getElementById('tunnels-tbody');
+    if (tbody) {
+      const defId = data.default_tunnel_id;
+      tbody.innerHTML = (data.tunnels || []).map((t) => {
+        const hostText = t.server ? `${t.server}:${t.port || ''}` : t.host ? `${t.host}:${t.port || ''}` : t.wireguard ? `${t.wireguard.server}:${t.wireguard.port}` : (t.url || t.kind);
+        const isDef = defId === t.id;
+        const lt = t.last_test;
+        const testHtml = lt
+          ? (lt.ok ? `<span class="tag ok" dir="ltr">${lt.latency_ms ?? '-'}ms${lt.country ? ' · ' + escHtml(lt.country) : ''}${lt.public_ip ? ' · ' + escHtml(lt.public_ip) : ''}</span>` : `<span class="tag bad" title="${escHtml(lt.error || '')}">Error</span>`)
+          : '<span class="subtitle">-</span>';
+        const epHtml = t.running
+          ? `<span class="tag ok" dir="ltr"><span class="dot ok"></span> ${escHtml(t.local_proxy_url || 'Running')}</span>`
+          : `<span class="tag">${escHtml(t.kind === 'http' ? (t.url || 'Ready') : 'Stopped')}</span>`;
+        return `
+          <tr>
+            <td><strong>${escHtml(t.name)}</strong><br><span class="subtitle" dir="ltr">${escHtml(t.id)}</span></td>
+            <td dir="ltr"><span class="tag">${escHtml(t.kind)}</span> ${escHtml(hostText)}</td>
+            <td>${epHtml}</td>
+            <td>${testHtml}</td>
+            <td>
+              <button class="btn btn-sm ${isDef ? 'btn-primary' : 'btn-ghost'}" onclick="setDefaultTunnel('${isDef ? '' : escHtml(t.id)}')">${isDef ? 'Default' : 'Set Default'}</button>
+            </td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-sm btn-outline" onclick="toggleTunnel('${escHtml(t.id)}', ${Boolean(t.running)})">${t.running ? 'Stop' : 'Start'}</button>
+              <button class="btn btn-sm btn-ghost" onclick="testTunnel('${escHtml(t.id)}')">Test</button>
+              <button class="btn btn-sm btn-ghost" style="color:var(--rose);" onclick="deleteTunnel('${escHtml(t.id)}')">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="6" class="subtitle">No tunnels imported yet. Paste any proxy URL, V2Ray link, WireGuard .conf, or OpenVPN .ovpn above.</td></tr>';
+    }
+  } catch (e) { toast(e.message, true); }
+}
+
+window.toggleTunnel = async (id, isRunning) => {
+  try {
+    const res = await api(`/api/tunnels/${encodeURIComponent(id)}/${isRunning ? 'stop' : 'start'}`, { method: 'POST', body: '{}' });
+    toast(isRunning ? 'Tunnel stopped' : `Tunnel started (${res.local_proxy_url || res.mode || 'active'})`);
+    loadTunnels();
+  } catch (e) { toast(e.message, true); }
+};
+
+window.testTunnel = async (id) => {
+  try {
+    toast('Testing tunnel connectivity...');
+    const res = await api(`/api/tunnels/${encodeURIComponent(id)}/test`, { method: 'POST', body: '{}' });
+    toast(res.ok ? `Connected in ${res.latency_ms}ms (${res.public_ip || 'OK'})` : `Test failed: ${res.error}`, !res.ok);
+    loadTunnels();
+  } catch (e) { toast(e.message, true); }
+};
+
+window.setDefaultTunnel = async (id) => {
+  try {
+    await api('/api/tunnels/default', { method: 'POST', body: JSON.stringify({ tunnel_id: id || null }) });
+    toast(id ? 'Global default tunnel updated' : 'Global default tunnel cleared');
+    loadTunnels();
+    loadProfiles();
+  } catch (e) { toast(e.message, true); }
+};
+
+window.deleteTunnel = async (id) => {
+  if (!confirm('Delete this tunnel configuration?')) return;
+  try {
+    await api(`/api/tunnels/${encodeURIComponent(id)}/delete`, { method: 'POST', body: '{}' });
+    toast('Tunnel deleted');
+    loadTunnels();
+    loadProfiles();
+  } catch (e) { toast(e.message, true); }
+};
+
+document.getElementById('btn-refresh-tunnels').addEventListener('click', loadTunnels);
+
+document.getElementById('btn-tunnel-upload').addEventListener('click', () => {
+  document.getElementById('tunnel-file-input').click();
+});
+
+document.getElementById('tunnel-file-input').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('tunnel-raw-input').value = String(reader.result || '');
+    const nameEl = document.getElementById('tunnel-name-input');
+    if (!nameEl.value.trim()) {
+      nameEl.value = file.name.replace(/\.(conf|ovpn|json|txt)$/i, '');
+    }
+  };
+  reader.readAsText(file);
+});
+
+document.getElementById('btn-add-tunnel').addEventListener('click', async () => {
+  const raw = document.getElementById('tunnel-raw-input').value.trim();
+  const name = document.getElementById('tunnel-name-input').value.trim() || null;
+  if (!raw) {
+    toast('Paste a link or config first', true);
+    return;
+  }
+  try {
+    const res = await api('/api/tunnels', { method: 'POST', body: JSON.stringify({ raw, name }) });
+    document.getElementById('tunnel-raw-input').value = '';
+    document.getElementById('tunnel-name-input').value = '';
+    toast(`Imported tunnel: ${res.tunnel?.name || res.id}`);
+    loadTunnels();
+    loadProfiles();
   } catch (e) { toast(e.message, true); }
 });
 

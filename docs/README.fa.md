@@ -7,7 +7,7 @@
 [![Version](https://img.shields.io/badge/version-0.1-fafafa?style=flat-square&labelColor=18181d)](../VERSION)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181d)](../LICENSE)
 
-[English README](../README.md) • [راهنمای فارسی](./README.fa.md)
+[English README](../README.md) • [راهنمای فارسی](./README.fa.md) • [Русский](./README.ru.md)
 
 </div>
 
@@ -26,7 +26,8 @@
   * **Workspace Binding:** اتصال خودکار هر پوشه پروژه به اکانت دلخواه
 * **انتقال چت هنگام سوییچ:** کپی ایمن آخرین گفتگو و `brain` به اکانت جدید همراه با خلاصه‌ی کانتکست.
 * **مدیریت سراسری چت‌ها و آمار مصرف:** جستجو بین چت‌های App، IDE و CLI، پیش‌نمایش Artifactها، Export/Import `.zip`، **Conversation Guard** (تشخیص چت‌های یتیم‌شده) و نمودار فعالیت ۹۰ روزه.
-* **رابط وب دوزبانه (فارسی RTL / انگلیسی LTR) + اکستنشن IDE + سرور MCP + System Tray ویندوز.**
+* **پشتیبانی از تانل، VPN و پروکسی‌های چندپروتکل:** پل داخلی `SOCKS5 به HTTP` بدون نیاز به ابزار اضافه، به‌علاوه پشتیبانی از لینک‌های V2Ray/Xray (`vless://`, `vmess://`, `trojan://`, `ss://`, JSON) با موتورهای `sing-box`/`xray`، فایل‌های WireGuard (`.conf`) و OpenVPN (`.ovpn`)، به همراه تست پینگ و تنظیم تانل سراسری یا اختصاصی برای هر پروفایل.
+* **رابط وب سه‌زبانه (فارسی RTL / انگلیسی / روسی) + اکستنشن IDE + سرور MCP + System Tray ویندوز.**
 
 ---
 
@@ -86,6 +87,7 @@ python wing.py switch --strategy round-robin
 python wing.py new work --auth-only      # ساخت پروفایل سبک با تنظیمات و افزونه‌های مشترک
 python wing.py login work                # لاگین ایزوله با agy
 python wing.py convo list work           # لیست چت‌های پروفایل
+python wing.py tunnels list              # مدیریت تانل‌های V2Ray / WireGuard / SOCKS5
 python wing.py version --check           # بررسی نسخه و آپدیت از گیت‌هاب
 ```
 
@@ -93,5 +95,23 @@ python wing.py version --check           # بررسی نسخه و آپدیت ا�
 
 ## حمایت مالی (Donate)
 * **شماره کارت بانکی:** `6219-8619-0388-5910` به نام **محمد پارسا شاه حسینی**
+
+---
+
+## منابع و الهام‌ها (Credits & Sources)
+این پروژه با مطالعه و ترکیب بهترین ویژگی‌های پروژه‌های متن‌باز زیر به زبان Python خالص پیاده‌سازی شده است:
+
+* [`saur8bh/multigravityide-pro`](https://github.com/saur8bh/multigravityide-pro) — ایده‌ی پروفایل‌های ایزوله، `--user-data-dir` و حالت سبک Auth-Only
+* [`Pulkit7070/multigravity-pro`](https://github.com/Pulkit7070/multigravity-pro) — ساخت شورتکات ویندوز، سطل بازیابی و مدیریت چرخه پروفایل
+* [`sujitagarwal/multigravity-cli`](https://github.com/sujitagarwal/multigravity-cli) — ساختار دستورات خط فرمان چندپلتفرمی
+* [`lbjlaq/Antigravity-Manager`](https://github.com/lbjlaq/Antigravity-Manager) — داشبورد کواتا، وضعیت سلامت اکانت‌ها و تجربه کاربری سوییچ
+* [`Draculabo/AntigravityManager`](https://github.com/Draculabo/AntigravityManager) — دسته‌بندی گروه‌ها و نمایش متادیتای اکانت‌ها
+* [`erennyuksell/ag-multi-account-switchboard`](https://github.com/erennyuksell/ag-multi-account-switchboard) — نوار وضعیت اکانت فعال و ایده‌های سوییچ‌برد IDE
+* [`zcop/agy-cli-manager`](https://github.com/zcop/agy-cli-manager) — ایزوله‌سازی `agy` CLI و جریان لاگین `--no-browser`
+* [`ZhangNy301/agy-switch`](https://github.com/ZhangNy301/agy-switch) — سوییچ سریع بین اکانت‌ها و ایزوله‌سازی نسخه‌های جدید
+* [`BoyGR/antigravity-account-switcher`](https://github.com/BoyGR/antigravity-account-switcher) — الگوهای جابه‌جایی سریع اکانت در IDE
+* [`decolua/9router`](https://github.com/decolua/9router) — الگوریتم‌های روتینگ هوشمند (Best-Quota، Round-Robin، Earliest-Reset و فیلتر Cooldown)
+
+موتورهای اختیاری تانل قابل اتصال (نصب توسط کاربر): `sing-box`، `Xray-core`، `WireGuard` و `OpenVPN`.
 
 </div>

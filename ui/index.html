@@ -26,7 +26,7 @@
             <span id="sidebar-version" class="version-pill">v0.1</span>
           </div>
         </div>
-        <button id="btn-lang-toggle" class="icon-btn" title="Switch EN / فارسی">FA</button>
+        <button id="btn-lang-toggle" class="icon-btn" title="Switch Language (EN / فارسی / Русский)">EN</button>
       </div>
 
       <nav class="nav">
@@ -45,6 +45,10 @@
         <button class="nav-item" data-tab="routing">
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
           <span data-i18n="nav_routing">Policy & Bindings</span>
+        </button>
+        <button class="nav-item" data-tab="tunnels">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span data-i18n="nav_tunnels">Tunnels & Proxies</span>
         </button>
         <button class="nav-item" data-tab="doctor">
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -353,6 +357,49 @@
         </div>
       </section>
 
+      <!-- TAB: TUNNELS & PROXIES -->
+      <section id="tab-tunnels" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="hdr_tunnels">Tunnels & Proxies</h2>
+            <p class="subtitle" data-i18n="sub_tunnels">Import HTTP, SOCKS5, V2Ray / Xray (VLESS, VMess, Trojan, SS), WireGuard, or OpenVPN configs</p>
+          </div>
+          <button id="btn-refresh-tunnels" class="btn btn-outline" data-i18n="btn_refresh_tunnels">Refresh Engines</button>
+        </div>
+
+        <div id="tunnel-engines-bar" class="rec-bar"></div>
+
+        <div class="card section-spacer">
+          <h3 data-i18n="hdr_add_tunnel">Add Tunnel / Proxy</h3>
+          <div class="inline-form">
+            <input id="tunnel-name-input" type="text" placeholder="Optional display name (e.g. Germany VLESS)" />
+            <input id="tunnel-file-input" type="file" accept=".conf,.ovpn,.json,.txt" class="hidden" />
+            <button id="btn-tunnel-upload" class="btn btn-outline" data-i18n="btn_import_file">Load .conf / .ovpn</button>
+          </div>
+          <textarea id="tunnel-raw-input" rows="4" style="width:100%; background:var(--bg-canvas); border:1px solid var(--border); border-radius:var(--r-sm); color:var(--text); padding:9px 11px; font-family:ui-monospace,Consolas,monospace; font-size:12px; resize:vertical;" placeholder="Paste vless://, vmess://, trojan://, ss://, socks5://, http://, WireGuard .conf, OpenVPN .ovpn, or JSON config..."></textarea>
+          <div style="margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button id="btn-add-tunnel" class="btn btn-primary" data-i18n="btn_add_tunnel">Import Tunnel</button>
+            <span class="subtitle" data-i18n="hint_tunnel_engines">HTTP & SOCKS5 work built-in. VLESS / VMess / Trojan / SS / WireGuard use sing-box or xray.</span>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="th_tunnel_name">Name</th>
+                <th data-i18n="th_tunnel_proto">Protocol / Host</th>
+                <th data-i18n="th_tunnel_endpoint">Status & Local Proxy</th>
+                <th data-i18n="th_tunnel_check">Last Check</th>
+                <th data-i18n="th_tunnel_default">Default</th>
+                <th data-i18n="th_tunnel_actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tunnels-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- TAB: HISTORY -->
       <section id="tab-history" class="tab-panel">
         <div class="panel-header">
@@ -426,6 +473,11 @@
           </select>
           <input id="meta-priority" type="number" min="1" max="100" placeholder="Priority" />
         </div>
+        <label data-i18n="lbl_bound_tunnel">Bound Tunnel / VPN (optional)</label>
+        <select id="meta-tunnel">
+          <option value="">Follow Global Default Tunnel</option>
+          <option value="__none__">Direct (Bypass Global Tunnel)</option>
+        </select>
         <label>Per-Profile HTTP/HTTPS Proxy (optional)</label>
         <input id="meta-proxy" type="text" placeholder="http://127.0.0.1:7890" />
         <label>Notes</label>

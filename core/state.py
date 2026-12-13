@@ -32,7 +32,7 @@ def _default_state() -> Dict[str, Any]:
             "notify_low_quota": True,
         },
         "ui_prefs": {
-            "language": "en",  # en | fa
+            "language": "en",  # en | fa | ru
             "view_mode": "grid",  # grid | compact
         },
         "updater": {
@@ -48,7 +48,9 @@ def _default_state() -> Dict[str, Any]:
             ],
             "cache": {},
         },
-        "profiles_meta": {},   # name -> {label, color, group, tags, priority, enabled_in_rotation, default_target, cooldown_until, proxy_url, notes}
+        "tunnels": [],
+        "default_tunnel_id": None,
+        "profiles_meta": {},   # name -> {label, color, group, tags, priority, enabled_in_rotation, default_target, cooldown_until, proxy_url, tunnel_id, notes}
         "quota_cache": {},     # name -> {fetched_at, status, error, groups, summary}
         "quota_history": {},   # name -> [{ts, five_hour_percent, weekly_percent}]
         "workspace_bindings": {},

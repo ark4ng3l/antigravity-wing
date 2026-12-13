@@ -35,6 +35,15 @@ from core.profiles import (
 from core.quota import fetch_profile_quota, refresh_all_quotas, refresh_due_quotas
 from core.router import check_network_preflight, switch_profile
 from core.state import update_state
+from core.tunnels import (
+    add_tunnel,
+    delete_tunnel,
+    list_tunnels,
+    set_default_tunnel,
+    start_tunnel,
+    stop_tunnel,
+    test_tunnel,
+)
 from core.updater import apply_git_update, check_all_versions, check_github_repo, get_local_versions
 from server import run_server
 from tray import launch_tray
@@ -127,6 +136,11 @@ def main() -> None:
     vr.add_argument("--repo", help="Check a specific owner/repo on GitHub")
     vr.add_argument("--set-wing-repo", "--set-studio-repo", dest="set_wing_repo", help="Save your Antigravity Wing GitHub repo slug (owner/repo)")
     vr.add_argument("--pull", action="store_true", help="Run git pull --ff-only if configured")
+
+    tn = sub.add_parser("tunnels", help="Manage V2Ray/Xray, SOCKS5/HTTP, WireGuard, and OpenVPN tunnels")
+    tn.add_argument("action", choices=["list", "add", "start", "stop", "test", "delete", "default"])
+    tn.add_argument("target", nargs="?", help="Tunnel URI/config path (for add), 'none' (for default), or tunnel ID")
+    tn.add_argument("--name", help="Optional display name when adding a tunnel")
 
     args = parser.parse_args()
 
@@ -221,6 +235,26 @@ def main() -> None:
             print(json.dumps(check_all_versions(force=args.force), indent=2))
         else:
             print(json.dumps(get_local_versions(), indent=2))
+    elif args.cmd == "tunnels":
+        act = args.action
+        if act == "list":
+            print(json.dumps(list_tunnels(), indent=2))
+        elif act == "add":
+            if not args.target:
+                sys.exit("Usage: wing tunnels add <uri-or-config-or-file> [--name NAME]")
+            raw = args.target
+            p = Path(raw)
+            if p.exists() and p.is_file():
+                raw = p.read_text(encoding="utf-8", errors="ignore")
+            print(json.dumps(add_tunnel(raw, name=args.name), indent=2))
+        elif act == "default":
+            tid = None if not args.target or args.target.lower() == "none" else args.target
+            print(json.dumps(set_default_tunnel(tid), indent=2))
+        else:
+            if not args.target:
+                sys.exit(f"Usage: wing tunnels {act} <tunnel_id>")
+            fn = {"start": start_tunnel, "stop": stop_tunnel, "test": test_tunnel, "delete": delete_tunnel}[act]
+            print(json.dumps(fn(args.target), indent=2))
 
 
 if __name__ == "__main__":

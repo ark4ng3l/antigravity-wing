@@ -11,7 +11,7 @@ Manage **Antigravity App**, **Antigravity IDE**, and **`agy` CLI** from one clea
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-10b981?style=flat-square&labelColor=18181d)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181d)](./LICENSE)
 
-[English](./README.md) • [فارسی (راهنمای کامل)](./docs/README.fa.md)
+[English](./README.md) • [فارسی (راهنمای کامل)](./docs/README.fa.md) • [Русский](./docs/README.ru.md)
 
 <br/>
 
@@ -37,8 +37,9 @@ Running multiple Google accounts across **Antigravity App**, **Antigravity IDE**
   - **Workspace Bindings** (auto-picked from recent Antigravity workspaces)
 - **Context-Preserving Switch (Handoff)**: Optionally carry your latest conversation + `brain/` artifacts (`task.md`, `implementation_plan.md`, `transcript.jsonl`) and generate a handoff note when switching accounts.
 - **Global Conversations & Guard**: Search, preview, SQLite-safe copy/fork, export/import `.zip`, scan for orphaned conversations, and inspect 90-day activity heatmaps.
+- **Multi-Protocol Tunnels & Proxies**: Built-in pure-Python `SOCKS5 -> HTTP` bridge + support for `vless://`, `vmess://`, `trojan://`, `ss://`, JSON (via user-installed `sing-box`/`xray`), WireGuard `.conf`, and OpenVPN `.ovpn` — with latency/exit-IP checks, a global default tunnel, and per-profile tunnel binding.
 - **Zero-Build Web UI + System Tray + IDE Extension + MCP Server**: Use it in your browser, from the Windows System Tray, directly inside the IDE sidebar/status bar, or via MCP tools.
-- **Bilingual (English + Persian RTL)**: Native LTR/RTL switching with `Inter` & `Vazirmatn` typography.
+- **Trilingual (English + Persian RTL + Russian)**: Instant switcher between `EN`, `FA` (RTL with `Vazirmatn`), and `RU` (`Русский`).
 
 ---
 
@@ -148,7 +149,22 @@ Once installed:
 - The **Antigravity Wing** Activity Bar icon opens the **Sidebar Panel** with 1-click **Best Quota**, **Round-Robin**, **Switch + Chat**, and **Refresh**.
 - AI agents inside Antigravity App, IDE, and `agy` CLI gain MCP tools (`list_profiles_and_quotas`, `switch_account_profile`, `copy_conversation`, `check_github_versions`, etc.).
 
-### 4. CLI Quick Reference
+### 4. Tunnels, VPN & Proxies
+Manage network routing from the **Tunnels & Proxies** tab or via `wing tunnels`:
+- **Built-in (no extra installs):** Standard `http://` / `https://` proxies and `socks5://` / `socks5h://` proxies (bridged automatically to local `http://127.0.0.1:<port>` for Electron/IDE/CLI tools).
+- **V2Ray / Xray / Sing-Box (`vless://`, `vmess://`, `trojan://`, `ss://`, JSON):** Powered by user-installed [`sing-box`](https://github.com/SagerNet/sing-box) (recommended) or [`xray`](https://github.com/XTLS/Xray-core) placed on `PATH` or `~/.antigravity-wing/bin/`.
+- **WireGuard (`.conf`) & OpenVPN (`.ovpn`):** WireGuard runs in user-space when `sing-box` is available (no admin/root TUN needed) or via system `wireguard`/`wg-quick`; `.ovpn` runs via system `openvpn`.
+- **Global & Per-Profile Assignment:** Set a global default tunnel or bind each profile to its own tunnel (or `Direct` to bypass the global default) inside **Edit Profile**.
+
+```bash
+python wing.py tunnels list
+python wing.py tunnels add "socks5://127.0.0.1:1080" --name local-socks
+python wing.py tunnels add ./wg-node.conf --name germany-wg
+python wing.py tunnels test <tunnel_id>
+python wing.py tunnels default <tunnel_id>
+```
+
+### 5. CLI Quick Reference
 
 | Command | Description |
 |---|---|
@@ -167,6 +183,7 @@ Once installed:
 | `python wing.py export / import` | Pack or restore portable `.zip` profile archives |
 | `python wing.py convo <action>` | `list`, `copy`, `export`, `import`, or `orphans` |
 | `python wing.py doctor / network` | Run system health or proxy connectivity diagnostics |
+| `python wing.py tunnels <action>` | `list`, `add`, `start`, `stop`, `test`, `default`, `delete` |
 | `python wing.py version --check` | Check local versions and GitHub releases/commits |
 | `python wing.py completion` | Generate `powershell`, `bash`, or `zsh` autocomplete script |
 
@@ -184,8 +201,9 @@ antigravity-wing/
 │   ├── router.py          # Best-Quota, Round-Robin, Earliest-Reset, Handoff, Diagnostics
 │   ├── conversations.py   # Cross-surface explorer, SQLite backup copy, Guard, Heatmap
 │   ├── profiles.py        # Lifecycle, Junctions, OS shortcuts, Extension/MCP installer
+│   ├── tunnels.py         # Multi-protocol proxy/V2Ray/WireGuard/OpenVPN tunnel manager
 │   └── updater.py         # GitHub release/commit tracker & safe git pull
-├── ui/                    # Zero-build Obsidian dark-mode Web UI (EN / فارسی RTL)
+├── ui/                    # Zero-build Obsidian dark-mode Web UI (EN / فارسی RTL / Русский)
 ├── ide-extension/         # VS Code / Antigravity extension (Status Bar + Sidebar Webview)
 ├── server.py              # Local API (127.0.0.1:20129) + Background Quota Scheduler
 ├── mcp_server.py          # Pure Python MCP stdio server
@@ -212,6 +230,27 @@ If **Antigravity Wing** saves you time, you can support its ongoing development:
 
 - **Iranian Bank Card:** `6219-8619-0388-5910` — **محمد پارسا شاه حسینی**
 - You can also configure custom links or crypto addresses in [`donate.json`](./donate.json) and [`.github/FUNDING.yml`](./.github/FUNDING.yml).
+
+---
+
+## Credits & Sources
+
+**Antigravity Wing** was built from the ground up in pure Python 3.11+ by researching and unifying the best ideas across the open-source Antigravity & AI-routing community:
+
+| Repository | Contribution / Inspiration |
+|---|---|
+| [`saur8bh/multigravityide-pro`](https://github.com/saur8bh/multigravityide-pro) | Isolated profile directories, `--user-data-dir` launcher architecture, Auth-Only symlink/junction sharing |
+| [`Pulkit7070/multigravity-pro`](https://github.com/Pulkit7070/multigravity-pro) | Windows launcher shortcuts, recovery bin, and profile lifecycle management |
+| [`sujitagarwal/multigravity-cli`](https://github.com/sujitagarwal/multigravity-cli) | Cross-platform CLI workflow and automation ideas |
+| [`lbjlaq/Antigravity-Manager`](https://github.com/lbjlaq/Antigravity-Manager) | Multi-account quota dashboards, health/cooldown states, and switching ergonomics |
+| [`Draculabo/AntigravityManager`](https://github.com/Draculabo/AntigravityManager) | Account pool cards, grouping, and metadata layout concepts |
+| [`erennyuksell/ag-multi-account-switchboard`](https://github.com/erennyuksell/ag-multi-account-switchboard) | Multi-account switchboard UX and IDE status bar awareness |
+| [`zcop/agy-cli-manager`](https://github.com/zcop/agy-cli-manager) | `agy` CLI isolation, `--no-browser` login flows, and usage polling |
+| [`ZhangNy301/agy-switch`](https://github.com/ZhangNy301/agy-switch) | Fast CLI/IDE switching flows and `v2.6+` / `v1.5.30+` standalone token isolation |
+| [`BoyGR/antigravity-account-switcher`](https://github.com/BoyGR/antigravity-account-switcher) | Account switcher workflows for Antigravity IDE |
+| [`decolua/9router`](https://github.com/decolua/9router) | Quota-aware routing strategies (Best-Quota, Round-Robin, Earliest-Reset, pool cooldown filtering) |
+
+Optional external tunnel engines supported (user-installed): [`SagerNet/sing-box`](https://github.com/SagerNet/sing-box), [`XTLS/Xray-core`](https://github.com/XTLS/Xray-core), [WireGuard](https://www.wireguard.com/), and [OpenVPN](https://openvpn.net/).
 
 ---
 
