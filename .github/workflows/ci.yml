@@ -1,0 +1,31 @@
+name: Antigravity Wing CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run unit & integration tests
+        run: python -m unittest discover -s tests -v
+      - name: Verify JavaScript syntax
+        run: |
+          node --check ui/app.js
+          node --check ide-extension/extension.js
+      - name: Verify Python bytecode compilation
+        run: python -m py_compile server.py wing.py mcp_server.py tray.py core/paths.py core/state.py core/auth.py core/quota.py core/conversations.py core/profiles.py core/router.py core/updater.py

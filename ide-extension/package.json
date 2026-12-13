@@ -1,0 +1,62 @@
+{
+  "name": "antigravity-wing-switcher",
+  "displayName": "Antigravity Wing Switcher",
+  "description": "In-IDE sidebar & status bar account switcher, Round-Robin & Best-Quota router, and live 5h/weekly quota monitor.",
+  "version": "0.1.0",
+  "publisher": "antigravity-wing",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished", "onView:antigravityWing.sidebarView"],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "antigravity-wing",
+          "title": "Antigravity Wing",
+          "icon": "$(account)"
+        }
+      ]
+    },
+    "views": {
+      "antigravity-wing": [
+        {
+          "type": "webview",
+          "id": "antigravityWing.sidebarView",
+          "name": "Accounts & Quotas"
+        }
+      ]
+    },
+    "commands": [
+      { "command": "antigravityWing.switchMenu", "title": "Antigravity Wing: Switch Account / View Quotas" },
+      { "command": "antigravityWing.switchRoundRobin", "title": "Antigravity Wing: Next Account (Round-Robin)" },
+      { "command": "antigravityWing.switchBestQuota", "title": "Antigravity Wing: Switch to Best Quota Account" },
+      { "command": "antigravityWing.switchAndCarryChat", "title": "Antigravity Wing: Switch & Carry Last Chat" },
+      { "command": "antigravityWing.refreshQuotas", "title": "Antigravity Wing: Refresh Due Quotas" },
+      { "command": "antigravityWing.openDashboard", "title": "Antigravity Wing: Open Web Dashboard" }
+    ],
+    "configuration": {
+      "title": "Antigravity Wing",
+      "properties": {
+        "antigravityWing.serverUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:20129",
+          "description": "URL of the local Antigravity Wing API server."
+        },
+        "antigravityWing.defaultTarget": {
+          "type": "string",
+          "enum": ["auto", "app", "ide", "cli"],
+          "default": "auto",
+          "description": "Default Antigravity product target when switching."
+        },
+        "antigravityWing.pollIntervalSeconds": {
+          "type": "number",
+          "default": 60,
+          "description": "How often to poll cached quotas for the status bar & sidebar."
+        }
+      }
+    }
+  }
+}

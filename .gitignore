@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.antigravity-wing/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+dist/
+build/
+*.zip

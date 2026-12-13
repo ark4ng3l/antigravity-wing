@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Wing — Unified Control Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-row">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z" />
+              <line x1="16" y1="8" x2="2" y2="22" />
+              <line x1="17.5" y1="15" x2="9" y2="15" />
+            </svg>
+          </div>
+          <div class="brand-meta">
+            <h1 data-i18n="brand_title">Antigravity Wing</h1>
+            <span id="sidebar-version" class="version-pill">v0.1</span>
+          </div>
+        </div>
+        <button id="btn-lang-toggle" class="icon-btn" title="Switch EN / فارسی">FA</button>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-tab="profiles">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span data-i18n="nav_profiles">Accounts & Quotas</span>
+        </button>
+        <button class="nav-item" data-tab="convos">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span data-i18n="nav_convos">Conversations</span>
+        </button>
+        <button class="nav-item" data-tab="analytics">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span data-i18n="nav_analytics">Storage & Usage</span>
+        </button>
+        <button class="nav-item" data-tab="routing">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+          <span data-i18n="nav_routing">Policy & Bindings</span>
+        </button>
+        <button class="nav-item" data-tab="doctor">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span data-i18n="nav_doctor">System & Updates</span>
+        </button>
+        <button class="nav-item" data-tab="history">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span data-i18n="nav_history">Switch History</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-group">
+        <div class="section-label" data-i18n="lbl_surfaces">SURFACES</div>
+        <div id="surfaces-list" class="surfaces-list"></div>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="section-label" data-i18n="lbl_network">CONNECTIVITY</div>
+        <div id="network-status" class="network-pill">Checking...</div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="btn-open-donate" class="btn btn-donate" data-i18n="btn_donate">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          <span>Support Project</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="router-controls">
+          <div class="field-inline">
+            <label data-i18n="lbl_strategy">Strategy</label>
+            <select id="strategy-select">
+              <option value="best-quota">Best Quota First</option>
+              <option value="round-robin">Round-Robin</option>
+              <option value="earliest-reset">Earliest Reset</option>
+            </select>
+          </div>
+          <div class="field-inline">
+            <label data-i18n="lbl_target">Target</label>
+            <select id="target-select">
+              <option value="auto">Auto</option>
+              <option value="app">Antigravity App</option>
+              <option value="ide">Antigravity IDE</option>
+              <option value="cli">agy CLI</option>
+            </select>
+          </div>
+          <div class="field-inline field-ws">
+            <label data-i18n="lbl_workspace">Workspace</label>
+            <input id="global-workspace" list="recent-ws-datalist" type="text" placeholder="Optional project path..." />
+            <datalist id="recent-ws-datalist"></datalist>
+          </div>
+          <label class="toggle-check">
+            <input id="carry-convo-chk" type="checkbox" />
+            <span data-i18n="lbl_carry">Carry Last Chat</span>
+          </label>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="btn-refresh-due" class="btn btn-ghost" data-i18n="btn_refresh_due">Refresh Due</button>
+          <button id="btn-refresh-quotas" class="btn btn-ghost" data-i18n="btn_refresh_all">Refresh All</button>
+          <button id="btn-round-robin" class="btn btn-outline" data-i18n="btn_next_rr">Next (RR)</button>
+          <button id="btn-smart-switch" class="btn btn-primary" data-i18n="btn_smart_switch">Smart Switch</button>
+        </div>
+      </header>
+
+      <!-- TAB: PROFILES & QUOTAS -->
+      <section id="tab-profiles" class="tab-panel active">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="hdr_profiles">Accounts & Quotas</h2>
+            <p class="subtitle" data-i18n="sub_profiles">Isolated credentials, quota pools, and multi-surface launches</p>
+          </div>
+          <div class="header-actions">
+            <button id="btn-view-toggle" class="btn btn-ghost" data-i18n="btn_layout">Layout</button>
+            <button id="btn-recovery-bin" class="btn btn-ghost" data-i18n="btn_recovery">Recovery</button>
+            <button id="btn-import-profile" class="btn btn-outline" data-i18n="btn_import_zip">Import .zip</button>
+            <button id="btn-new-profile" class="btn btn-primary" data-i18n="btn_new_profile">+ New Profile</button>
+          </div>
+        </div>
+
+        <div id="recommendations-bar" class="rec-bar hidden"></div>
+
+        <div class="filter-bar">
+          <div class="search-input-wrap">
+            <svg class="search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="prof-search" type="search" placeholder="Search profiles, emails, tags, groups..." />
+          </div>
+          <select id="prof-health-filter">
+            <option value="">All Statuses</option>
+            <option value="healthy">Healthy</option>
+            <option value="stale">Stale / Unfetched</option>
+            <option value="cooldown">Cooldown</option>
+            <option value="needs_attention">Needs Login</option>
+            <option value="disabled">Disabled</option>
+          </select>
+          <select id="prof-group-filter">
+            <option value="">All Groups</option>
+          </select>
+        </div>
+
+        <div id="profiles-container" class="profiles-grid"></div>
+      </section>
+
+      <!-- TAB: CONVERSATIONS -->
+      <section id="tab-convos" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="hdr_convos">Conversations</h2>
+            <p class="subtitle" data-i18n="sub_convos">Cross-surface explorer for Antigravity App, IDE, and agy CLI</p>
+          </div>
+          <div class="header-actions">
+            <button id="btn-check-orphans" class="btn btn-ghost">Conversation Guard</button>
+            <button id="btn-import-convo" class="btn btn-outline">Import .zip</button>
+            <select id="convo-profile-filter">
+              <option value="">All Profiles</option>
+            </select>
+            <input id="convo-search" type="search" placeholder="Filter by title, UUID, workspace..." />
+          </div>
+        </div>
+
+        <div id="orphans-banner" class="alert-banner hidden"></div>
+
+        <div class="card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Conversation</th>
+                <th>Profile</th>
+                <th>Surface</th>
+                <th>Artifacts</th>
+                <th>Modified</th>
+                <th>Size</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="convos-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: STORAGE & USAGE ANALYTICS -->
+      <section id="tab-analytics" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="hdr_analytics">Storage & Usage</h2>
+            <p class="subtitle">Disk allocation per profile and 90-day conversation activity</p>
+          </div>
+          <button id="btn-reload-analytics" class="btn btn-outline">Rescan Disk & Usage</button>
+        </div>
+
+        <div id="analytics-kpis" class="kpi-grid"></div>
+
+        <div class="split-grid">
+          <div class="card">
+            <h3>Disk Usage</h3>
+            <div id="storage-bars" class="bars-stack"></div>
+          </div>
+          <div class="card">
+            <h3>90-Day Activity</h3>
+            <div id="activity-heatmap" class="heatmap-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ROUTING POLICY, BINDINGS & TEMPLATES -->
+      <section id="tab-routing" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="hdr_routing">Policy & Bindings</h2>
+            <p class="subtitle">Quota failover thresholds, workspace bindings, and reusable templates</p>
+          </div>
+        </div>
+
+        <div class="card section-spacer">
+          <h3>Failover & Auto-Refresh Policy</h3>
+          <div class="policy-grid">
+            <div class="control-group">
+              <label>Low-Quota Threshold (%)</label>
+              <input id="pol-threshold" type="number" min="0" max="90" step="1" />
+            </div>
+            <div class="control-group">
+              <label>Pool Evaluation</label>
+              <select id="pol-pool-mode">
+                <option value="any">ANY pool below threshold</option>
+                <option value="all">ALL pools below threshold</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label>Max Cache Age (sec)</label>
+              <input id="pol-cache-age" type="number" min="60" step="60" />
+            </div>
+            <div class="control-group">
+              <label>Background Refresh (min)</label>
+              <input id="pol-auto-refresh" type="number" min="1" max="120" />
+            </div>
+            <label class="toggle-check">
+              <input id="pol-close-source" type="checkbox" />
+              <span>Close previous window on switch</span>
+            </label>
+            <label class="toggle-check">
+              <input id="pol-notify-low" type="checkbox" />
+              <span>Desktop alert on low quota</span>
+            </label>
+          </div>
+          <div class="card-footer-actions">
+            <button id="btn-save-policy" class="btn btn-primary">Save Policy</button>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="card">
+            <h3>Workspace Bindings</h3>
+            <div class="inline-form">
+              <input id="bind-path" list="recent-ws-datalist" type="text" placeholder="Select recent or enter path..." />
+              <select id="bind-profile"></select>
+              <button id="btn-add-binding" class="btn btn-primary">Bind</button>
+            </div>
+            <div id="bindings-list" class="list-stack"></div>
+          </div>
+
+          <div class="card">
+            <h3>Profile Templates</h3>
+            <div class="inline-form">
+              <select id="tpl-source-profile"></select>
+              <input id="tpl-name" type="text" placeholder="template-name" />
+              <button id="btn-save-template" class="btn btn-primary">Save</button>
+            </div>
+            <div id="templates-list" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: DOCTOR, UPDATES & INTEGRATIONS -->
+      <section id="tab-doctor" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="hdr_doctor">System, Diagnostics & Updates</h2>
+            <p class="subtitle">Environment health, proxy test, GitHub release tracker, and IDE/MCP setup</p>
+          </div>
+          <button id="btn-run-doctor" class="btn btn-outline">Run Health Check</button>
+        </div>
+
+        <div class="split-grid section-spacer">
+          <div class="card">
+            <h3>Environment Checks</h3>
+            <div id="doctor-checks" class="list-stack"></div>
+          </div>
+
+          <div class="card">
+            <h3>Network & Proxy Diagnostics</h3>
+            <div class="inline-form">
+              <input id="diag-proxy-url" type="text" placeholder="Optional HTTP proxy: http://127.0.0.1:7890" />
+              <button id="btn-run-diag" class="btn btn-primary">Test Connection</button>
+            </div>
+            <div id="diag-result" class="list-stack"></div>
+          </div>
+        </div>
+
+        <div class="card section-spacer">
+          <div class="card-top-row">
+            <div>
+              <h3 data-i18n="hdr_github_ver">GitHub Version & Release Tracker</h3>
+              <p class="subtitle">Track Antigravity Wing releases and upstream ecosystem repositories</p>
+            </div>
+            <div class="header-actions">
+              <button id="btn-check-github" class="btn btn-primary">Check GitHub</button>
+              <button id="btn-git-pull" class="btn btn-outline hidden">Pull Update</button>
+            </div>
+          </div>
+
+          <div id="local-versions-bar" class="rec-bar"></div>
+
+          <div class="inline-form">
+            <input id="studio-gh-repo" type="text" placeholder="Your Antigravity Wing GitHub repo (owner/repo)" />
+            <button id="btn-save-studio-repo" class="btn btn-ghost">Save Repo</button>
+            <input id="add-tracked-repo" type="text" placeholder="Track repo (owner/repo)" />
+            <button id="btn-add-tracked-repo" class="btn btn-outline">Add Track</button>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Repository</th>
+                <th>Release</th>
+                <th>Commit</th>
+                <th>Updated</th>
+                <th>Stars</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="github-repos-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>IDE Extension, MCP Server & Shell Completion</h3>
+          <p class="subtitle" style="margin-bottom:12px;">Install the Status Bar & Sidebar extension into profiles and register <code>mcp_server.py</code> in <code>mcp_config.json</code>.</p>
+          <div class="header-actions">
+            <button id="btn-install-integrations" class="btn btn-primary">Install IDE Extension & MCP</button>
+            <button id="btn-show-completion" class="btn btn-outline">Shell Completion</button>
+          </div>
+          <pre id="integration-output" class="mini-logs hidden" style="margin-top:12px; max-height:200px;"></pre>
+        </div>
+      </section>
+
+      <!-- TAB: HISTORY -->
+      <section id="tab-history" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="hdr_history">Switch History</h2>
+            <p class="subtitle">Timeline of manual, Round-Robin, and Best-Quota switches</p>
+          </div>
+        </div>
+        <div class="card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Reason</th>
+                <th>Surface</th>
+                <th>Workspace</th>
+                <th>Carried Chat</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: NEW PROFILE -->
+  <div id="modal-new-profile" class="modal hidden">
+    <div class="modal-card">
+      <h3>Create Profile</h3>
+      <div class="form-col">
+        <label>Profile Name (letters, numbers, hyphens)</label>
+        <input id="new-prof-name" type="text" placeholder="e.g. work-pro" />
+        <label class="toggle-check">
+          <input id="new-prof-auth-only" type="checkbox" />
+          <span>Auth-Only (share extensions & settings from Default)</span>
+        </label>
+        <label class="toggle-check">
+          <input id="new-prof-shortcut" type="checkbox" checked />
+          <span>Create OS launcher shortcut</span>
+        </label>
+        <label>From Template (optional)</label>
+        <select id="new-prof-template"><option value="">(Empty)</option></select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-new-profile')">Cancel</button>
+        <button id="btn-confirm-new-profile" class="btn btn-primary">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT META -->
+  <div id="modal-edit-meta" class="modal hidden">
+    <div class="modal-card">
+      <h3>Edit Profile — <span id="edit-meta-name"></span></h3>
+      <div class="form-col">
+        <label>Display Label</label>
+        <input id="meta-label" type="text" />
+        <div class="inline-form" style="margin:0;">
+          <input id="meta-group" type="text" placeholder="Group (e.g. Work)" />
+          <input id="meta-tags" type="text" placeholder="Tags comma-separated" />
+        </div>
+        <div class="inline-form" style="margin:0;">
+          <select id="meta-target">
+            <option value="auto">Default Target: Auto</option>
+            <option value="app">Antigravity App</option>
+            <option value="ide">Antigravity IDE</option>
+            <option value="cli">agy CLI</option>
+          </select>
+          <input id="meta-priority" type="number" min="1" max="100" placeholder="Priority" />
+        </div>
+        <label>Per-Profile HTTP/HTTPS Proxy (optional)</label>
+        <input id="meta-proxy" type="text" placeholder="http://127.0.0.1:7890" />
+        <label>Notes</label>
+        <input id="meta-notes" type="text" placeholder="Optional notes..." />
+      </div>
+      <div class="modal-actions">
+        <button id="btn-create-shortcut" class="btn btn-ghost">Create Shortcut</button>
+        <button id="btn-clear-cooldown" class="btn btn-ghost">Clear Cooldown</button>
+        <button class="btn btn-ghost" onclick="closeModal('modal-edit-meta')">Cancel</button>
+        <button id="btn-save-meta" class="btn btn-primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LOGIN -->
+  <div id="modal-login" class="modal hidden">
+    <div class="modal-card">
+      <h3>Connect Account — <span id="login-prof-title"></span></h3>
+      <p class="subtitle">Runs isolated <code>agy login</code> inside this profile without affecting other accounts.</p>
+      <div class="login-modes">
+        <button id="btn-login-browser" class="btn btn-primary">Open Browser Login</button>
+        <button id="btn-login-nobrowser" class="btn btn-outline">Generate URL (No-Browser)</button>
+      </div>
+      <div id="nobrowser-box" class="nobrowser-box hidden">
+        <label>1. Open this Google OAuth link and authorize:</label>
+        <div class="copy-row">
+          <input id="login-auth-url" type="text" readonly />
+          <button id="btn-open-auth-url" class="btn btn-ghost">Open</button>
+        </div>
+        <label>2. Paste authorization code:</label>
+        <div class="copy-row">
+          <input id="login-auth-code" type="text" placeholder="Paste code here..." />
+          <button id="btn-submit-auth-code" class="btn btn-primary">Complete</button>
+        </div>
+        <pre id="login-logs" class="mini-logs"></pre>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-login')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONVO PREVIEW -->
+  <div id="modal-preview-convo" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <h3 id="prev-convo-title">Conversation Preview</h3>
+      <p id="prev-convo-meta" class="subtitle"></p>
+      <div id="prev-convo-body" class="preview-scroll"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-preview-convo')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COPY CONVO -->
+  <div id="modal-copy-convo" class="modal hidden">
+    <div class="modal-card">
+      <h3>Copy / Fork Conversation</h3>
+      <p id="copy-convo-desc" class="subtitle"></p>
+      <div class="form-col">
+        <label>Destination Profile</label>
+        <select id="copy-convo-dest"></select>
+        <label class="toggle-check">
+          <input id="copy-convo-fork" type="checkbox" />
+          <span>Fork with new UUID</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-copy-convo')">Cancel</button>
+        <button id="btn-confirm-copy-convo" class="btn btn-primary">Copy Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECOVERY BIN -->
+  <div id="modal-recovery" class="modal hidden">
+    <div class="modal-card">
+      <h3>Deleted Accounts Recovery</h3>
+      <div id="recovery-list" class="list-stack"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-recovery')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DONATE -->
+  <div id="modal-donate" class="modal hidden">
+    <div class="modal-card">
+      <h3 id="donate-modal-title">Support Antigravity Wing</h3>
+      <p id="donate-modal-subtitle" class="subtitle"></p>
+      <div id="donate-modal-body" class="form-col"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-donate')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
