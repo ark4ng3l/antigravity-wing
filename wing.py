@@ -49,8 +49,9 @@ from server import run_server
 from tray import launch_tray
 
 
-def main() -> None:
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="wing", description="Antigravity Wing CLI")
+    parser.add_argument("--debug", action="store_true", help="Show full Python traceback on errors")
     sub = parser.add_subparsers(dest="cmd")
 
     srv = sub.add_parser("server", help="Start Antigravity Wing Web UI & Local API server")
@@ -141,9 +142,10 @@ def main() -> None:
     tn.add_argument("action", choices=["list", "add", "start", "stop", "test", "delete", "default"])
     tn.add_argument("target", nargs="?", help="Tunnel URI/config path (for add), 'none' (for default), or tunnel ID")
     tn.add_argument("--name", help="Optional display name when adding a tunnel")
+    return parser
 
-    args = parser.parse_args()
 
+def _dispatch(args: argparse.Namespace) -> None:
     if not args.cmd or args.cmd == "server":
         run_server(port=getattr(args, "port", 20129), open_browser=not getattr(args, "no_browser", False))
     elif args.cmd == "tray":
@@ -255,6 +257,20 @@ def main() -> None:
                 sys.exit(f"Usage: wing tunnels {act} <tunnel_id>")
             fn = {"start": start_tunnel, "stop": stop_tunnel, "test": test_tunnel, "delete": delete_tunnel}[act]
             print(json.dumps(fn(args.target), indent=2))
+
+
+def main() -> None:
+    parser = _build_parser()
+    args = parser.parse_args()
+    try:
+        _dispatch(args)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        if getattr(args, "debug", False):
+            raise
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

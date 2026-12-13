@@ -10,6 +10,7 @@ Supports:
 
 from __future__ import annotations
 
+import atexit
 import base64
 import json
 import os
@@ -98,6 +99,16 @@ def detect_tunnel_engines() -> Dict[str, Dict[str, Any]]:
 # Pure-Python Local HTTP -> SOCKS5 Bridge (with remote DNS resolution)
 # ---------------------------------------------------------------------------
 
+def _recv_exact(sock: socket.socket, n: int) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise ConnectionError("Unexpected EOF from SOCKS5 peer")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
 def _socks5_connect(
     socks_host: str,
     socks_port: int,
@@ -110,8 +121,8 @@ def _socks5_connect(
     sock = socket.create_connection((socks_host, socks_port), timeout=timeout)
     methods = [0x00, 0x02] if (username is not None) else [0x00]
     sock.sendall(bytes([0x05, len(methods), *methods]))
-    resp = sock.recv(2)
-    if len(resp) < 2 or resp[0] != 0x05:
+    resp = _recv_exact(sock, 2)
+    if resp[0] != 0x05:
         sock.close()
         raise ConnectionError("Invalid SOCKS5 greeting response")
 
@@ -120,8 +131,8 @@ def _socks5_connect(
         u_b = (username or "").encode("utf-8")
         p_b = (password or "").encode("utf-8")
         sock.sendall(bytes([0x01, len(u_b)]) + u_b + bytes([len(p_b)]) + p_b)
-        auth_resp = sock.recv(2)
-        if len(auth_resp) < 2 or auth_resp[1] != 0x00:
+        auth_resp = _recv_exact(sock, 2)
+        if auth_resp[1] != 0x00:
             sock.close()
             raise PermissionError("SOCKS5 authentication failed")
     elif chosen == 0xFF:
@@ -132,35 +143,40 @@ def _socks5_connect(
     req = bytes([0x05, 0x01, 0x00, 0x03, len(host_b)]) + host_b + struct.pack("!H", target_port)
     sock.sendall(req)
 
-    head = sock.recv(4)
-    if len(head) < 4 or head[1] != 0x00:
-        code = head[1] if len(head) >= 2 else -1
+    head = _recv_exact(sock, 4)
+    if head[1] != 0x00:
         sock.close()
-        raise ConnectionError(f"SOCKS5 CONNECT failed with status {code}")
+        raise ConnectionError(f"SOCKS5 CONNECT failed with status {head[1]}")
 
     atyp = head[3]
     if atyp == 0x01:
-        sock.recv(6)
+        _recv_exact(sock, 6)
     elif atyp == 0x03:
-        ln = sock.recv(1)[0]
-        sock.recv(ln + 2)
+        ln = _recv_exact(sock, 1)[0]
+        _recv_exact(sock, ln + 2)
     elif atyp == 0x04:
-        sock.recv(18)
+        _recv_exact(sock, 18)
     return sock
 
 
 def _pipe_sockets(a: socket.socket, b: socket.socket) -> None:
+    readable = [a, b]
     try:
-        while True:
-            r, _, _ = select.select([a, b], [], [], 30.0)
+        while readable:
+            r, _, _ = select.select(readable, [], [], 30.0)
             if not r:
                 continue
             for s in r:
                 data = s.recv(65536)
-                if not data:
-                    return
                 dst = b if s is a else a
-                dst.sendall(data)
+                if not data:
+                    readable.remove(s)
+                    try:
+                        dst.shutdown(socket.SHUT_WR)
+                    except OSError:
+                        pass
+                else:
+                    dst.sendall(data)
     except OSError:
         pass
     finally:
@@ -351,14 +367,19 @@ def parse_tunnel_input(raw_input: str, name: Optional[str] = None) -> Dict[str, 
     if re.match(r"^(https?|socks5h?|socks4a?)://", raw, re.IGNORECASE):
         u = urllib.parse.urlparse(raw)
         scheme = u.scheme.lower()
+        if not u.hostname:
+            raise ValueError("Invalid proxy URL: missing host.")
+        port = u.port or (1080 if scheme.startswith("socks") else 8080)
+        if not (1 <= int(port) <= 65535):
+            raise ValueError("Invalid proxy port.")
         return {
             "id": tid,
-            "name": name or f"{scheme.upper()} {u.hostname}:{u.port}",
+            "name": name or f"{scheme.upper()} {u.hostname}:{port}",
             "kind": "socks5" if scheme.startswith("socks") else "http",
             "scheme": scheme,
             "url": raw,
             "host": u.hostname,
-            "port": u.port or (1080 if scheme.startswith("socks") else 8080),
+            "port": port,
             "username": urllib.parse.unquote(u.username) if u.username else None,
             "password": urllib.parse.unquote(u.password) if u.password else None,
         }
@@ -367,29 +388,40 @@ def parse_tunnel_input(raw_input: str, name: Optional[str] = None) -> Dict[str, 
     if raw.lower().startswith("vless://"):
         u = urllib.parse.urlparse(raw)
         qs = urllib.parse.parse_qs(u.query)
-        label = urllib.parse.unquote(u.fragment) if u.fragment else f"VLESS {u.hostname}:{u.port}"
+        uid = (u.username or "").strip()
+        host = (u.hostname or "").strip()
+        port = u.port or 443
+        if not uid or not host or not (1 <= int(port) <= 65535):
+            raise ValueError("Invalid VLESS URI: expected vless://<uuid>@<host>:<port>.")
+        label = urllib.parse.unquote(u.fragment) if u.fragment else f"VLESS {host}:{port}"
         return {
             "id": tid,
             "name": name or label,
             "kind": "vless",
             "raw_uri": raw,
-            "uuid": u.username or "",
-            "server": u.hostname or "",
-            "port": u.port or 443,
+            "uuid": uid,
+            "server": host,
+            "port": port,
             "params": {k: v[0] for k, v in qs.items()},
         }
 
     # 3. vmess://
     if raw.lower().startswith("vmess://"):
-        payload = json.loads(_b64_decode_padded(raw[8:]))
-        label = payload.get("ps") or f"VMess {payload.get('add')}:{payload.get('port')}"
+        try:
+            payload = json.loads(_b64_decode_padded(raw[8:]))
+        except Exception as exc:
+            raise ValueError(f"Invalid VMess URI payload: {exc}") from exc
+        if not isinstance(payload, dict) or not payload.get("add") or not payload.get("id"):
+            raise ValueError("Invalid VMess URI: missing server ('add') or 'id'.")
+        port = int(payload.get("port") or 443)
+        label = payload.get("ps") or f"VMess {payload.get('add')}:{port}"
         return {
             "id": tid,
             "name": name or label,
             "kind": "vmess",
             "raw_uri": raw,
-            "server": payload.get("add", ""),
-            "port": int(payload.get("port", 443)),
+            "server": str(payload["add"]).strip(),
+            "port": port,
             "vmess": payload,
         }
 
@@ -397,38 +429,51 @@ def parse_tunnel_input(raw_input: str, name: Optional[str] = None) -> Dict[str, 
     if raw.lower().startswith("trojan://"):
         u = urllib.parse.urlparse(raw)
         qs = urllib.parse.parse_qs(u.query)
-        label = urllib.parse.unquote(u.fragment) if u.fragment else f"Trojan {u.hostname}:{u.port}"
+        pwd = urllib.parse.unquote(u.username or "").strip()
+        host = (u.hostname or "").strip()
+        port = u.port or 443
+        if not pwd or not host or not (1 <= int(port) <= 65535):
+            raise ValueError("Invalid Trojan URI: expected trojan://<password>@<host>:<port>.")
+        label = urllib.parse.unquote(u.fragment) if u.fragment else f"Trojan {host}:{port}"
         return {
             "id": tid,
             "name": name or label,
             "kind": "trojan",
             "raw_uri": raw,
-            "password": urllib.parse.unquote(u.username or ""),
-            "server": u.hostname or "",
-            "port": u.port or 443,
+            "password": pwd,
+            "server": host,
+            "port": port,
             "params": {k: v[0] for k, v in qs.items()},
         }
 
-    # 5. ss:// (Shadowsocks)
+    # 5. ss:// (Shadowsocks SIP002 or Legacy Base64)
     if raw.lower().startswith("ss://"):
-        u = urllib.parse.urlparse(raw)
-        label = urllib.parse.unquote(u.fragment) if u.fragment else "Shadowsocks"
-        userinfo = u.username or ""
-        if ":" not in userinfo and userinfo:
-            try:
+        body_part = raw[5:]
+        frag = ""
+        if "#" in body_part:
+            body_part, frag = body_part.split("#", 1)
+        body_part = body_part.split("?", 1)[0].strip()
+        label = urllib.parse.unquote(frag) if frag else "Shadowsocks"
+
+        if "@" in body_part:
+            cred_part, addr_part = body_part.rsplit("@", 1)
+            userinfo = urllib.parse.unquote(cred_part)
+            if ":" not in userinfo:
                 userinfo = _b64_decode_padded(userinfo)
-            except Exception:
-                pass
-        if not u.hostname and "@" not in raw[5:]:
-            # Legacy ss://base64(method:pass@host:port)
-            decoded = _b64_decode_padded(raw[5:].split("#", 1)[0])
-            cred, addr = decoded.rsplit("@", 1)
-            method, pwd = cred.split(":", 1)
-            host, port_s = addr.rsplit(":", 1)
-            port = int(port_s)
         else:
-            method, pwd = userinfo.split(":", 1) if ":" in userinfo else ("aes-256-gcm", userinfo)
-            host, port = u.hostname or "", int(u.port or 8388)
+            decoded = _b64_decode_padded(body_part)
+            if "@" not in decoded:
+                raise ValueError("Invalid Shadowsocks URI: missing '@host:port'.")
+            userinfo, addr_part = decoded.rsplit("@", 1)
+
+        if ":" not in userinfo or ":" not in addr_part:
+            raise ValueError("Invalid Shadowsocks URI: expected method:password@host:port.")
+        method, pwd = userinfo.split(":", 1)
+        host, port_s = addr_part.rsplit(":", 1)
+        host = host.strip("[]")
+        port = int(port_s)
+        if not method or not pwd or not host or not (1 <= port <= 65535):
+            raise ValueError("Invalid Shadowsocks URI fields.")
         return {
             "id": tid,
             "name": name or f"{label} ({host}:{port})",
@@ -647,7 +692,7 @@ def list_tunnels() -> Dict[str, Any]:
                 t["local_proxy_url"] = f"http://127.0.0.1:{p}" if p else None
             else:
                 t["running"] = False
-                t["local_proxy_url"] = t.get("url") if t.get("kind") == "http" else None
+                t["local_proxy_url"] = None
     return {
         "tunnels": tunnels,
         "default_tunnel_id": st.get("default_tunnel_id"),
@@ -779,6 +824,16 @@ def stop_tunnel(tunnel_id: str) -> Dict[str, Any]:
     return {"ok": True, "stopped": tunnel_id}
 
 
+def stop_all_tunnels() -> None:
+    with _RUNTIME_LOCK:
+        ids = list(_ACTIVE_BRIDGES.keys()) + list(_ACTIVE_PROCS.keys())
+    for tid in set(ids):
+        stop_tunnel(tid)
+
+
+atexit.register(stop_all_tunnels)
+
+
 def resolve_proxy_for_profile(profile_name: str) -> Optional[str]:
     """Return effective HTTP proxy URL for a profile (explicit proxy_url -> assigned tunnel -> default tunnel)."""
     st = load_state()
@@ -797,25 +852,38 @@ def resolve_proxy_for_profile(profile_name: str) -> Optional[str]:
     return res.get("local_proxy_url")
 
 
-def test_tunnel(tunnel_id: str, timeout: float = 5.0) -> Dict[str, Any]:
-    started = start_tunnel(tunnel_id)
-    px = started.get("local_proxy_url")
-    handlers = [urllib.request.ProxyHandler({"http": px, "https": px})] if px else []
-    opener = urllib.request.build_opener(*handlers)
+def _persist_tunnel_test(tunnel_id: str, result: Dict[str, Any]) -> None:
+    def _save(s: Dict[str, Any]) -> None:
+        for t in (s.get("tunnels") or []):
+            if t.get("id") == tunnel_id:
+                t["last_test"] = result
+    update_state(_save)
 
-    t0 = time.perf_counter()
+
+def test_tunnel(tunnel_id: str, timeout: float = 5.0) -> Dict[str, Any]:
+    px = None
     try:
+        started = start_tunnel(tunnel_id)
+        px = started.get("local_proxy_url")
+        if not px:
+            res = {
+                "ok": False,
+                "id": tunnel_id,
+                "local_proxy_url": None,
+                "error": "System TUN mode has no isolated local proxy; verify OS adapter or install sing-box for per-profile routing.",
+            }
+            _persist_tunnel_test(tunnel_id, res)
+            return res
+
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": px, "https": px}))
+        t0 = time.perf_counter()
         req = urllib.request.Request("https://accounts.google.com/generate_204", headers={"User-Agent": "AntigravityWing/0.1"})
         with opener.open(req, timeout=timeout) as r:
             latency_ms = int((time.perf_counter() - t0) * 1000)
             google_ok = r.status in (200, 204, 301, 302)
     except Exception as exc:
         err_res = {"ok": False, "id": tunnel_id, "local_proxy_url": px, "error": str(exc)}
-        def _save_err(s: Dict[str, Any]) -> None:
-            for t in (s.get("tunnels") or []):
-                if t.get("id") == tunnel_id:
-                    t["last_test"] = err_res
-        update_state(_save_err)
+        _persist_tunnel_test(tunnel_id, err_res)
         return err_res
 
     public_ip, country = None, None
@@ -836,9 +904,5 @@ def test_tunnel(tunnel_id: str, timeout: float = 5.0) -> Dict[str, Any]:
         "public_ip": public_ip,
         "country": country,
     }
-    def _save_ok(s: Dict[str, Any]) -> None:
-        for t in (s.get("tunnels") or []):
-            if t.get("id") == tunnel_id:
-                t["last_test"] = ok_res
-    update_state(_save_ok)
+    _persist_tunnel_test(tunnel_id, ok_res)
     return ok_res

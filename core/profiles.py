@@ -35,6 +35,60 @@ from .quota import get_cached_quota
 from .state import load_state, update_state
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+_DEFAULT_CLI_EMAIL_CACHE: Dict[str, Any] = {"ts": 0.0, "email": ""}
+_DEFAULT_TOP_LEVEL_EXES = {"antigravity.exe", "antigravity", "antigravity ide.exe", "antigravity-ide", "agy.exe", "agy"}
+
+
+def _ps_quote(val: str) -> str:
+    return "'" + str(val).replace("'", "''") + "'"
+
+
+def _match_profile_process(pr: Dict[str, Any], p_norm: str, is_def: bool) -> Optional[str]:
+    """Return surface name ('ide'|'app'|'cli') if process belongs to this profile, else None."""
+    cmd = (pr.get("CommandLine") or "").lower()
+    pname = (pr.get("Name") or "").lower()
+    exe_base = Path(pr.get("ExecutablePath") or pr.get("Name") or "").name.lower()
+
+    if is_def:
+        if "antigravityprofiles" in cmd or "--import=" in cmd or "sidecar_sdk" in cmd:
+            return None
+        def_app = str(get_default_user_data_dir("app")).lower()
+        def_ide = str(get_default_user_data_dir("ide")).lower()
+        if "--user-data-dir" in cmd:
+            if def_ide in cmd:
+                return "ide"
+            if def_app in cmd:
+                return "app"
+            return None
+        if "--type=" in cmd:
+            return None
+        if pname in ("agy.exe", "agy") or exe_base in ("agy.exe", "agy"):
+            return "cli"
+        # Top-level GUI process without --user-data-dir matches Default only if Default user data exists under real_home
+        if exe_base == "antigravity ide.exe" or pname == "antigravity ide.exe":
+            return "ide" if Path(def_ide).exists() else None
+        if exe_base in ("antigravity.exe", "antigravity") or pname in ("antigravity.exe", "antigravity"):
+            return "app" if (Path(def_app).exists() and os.environ.get("ANTIGRAVITY_WING_REAL_HOME") is None) else None
+        return None
+
+    matched_path = (
+        (p_norm + os.sep) in cmd
+        or (p_norm + "/") in cmd
+        or cmd.endswith(p_norm)
+        or f'"{p_norm}"' in cmd
+        or f"'{p_norm}'" in cmd
+        or p_norm in (pr.get("ExecutablePath") or "").lower()
+    )
+    if not matched_path:
+        return None
+
+    if "antigravity ide" in pname or "antigravity-ide" in cmd or exe_base == "antigravity ide.exe":
+        return "ide"
+    if "antigravity" in pname or "antigravity" in cmd or exe_base in ("antigravity.exe", "antigravity"):
+        return "app"
+    if "agy" in pname or exe_base in ("agy.exe", "agy"):
+        return "cli"
+    return None
 
 
 def _hidden_flags() -> int:
@@ -194,10 +248,7 @@ def get_profile_process_ids(profile_name: str) -> List[int]:
     pids = set()
 
     for pr in procs:
-        cmd = (pr.get("CommandLine") or "").lower()
-        exe = (pr.get("ExecutablePath") or "").lower()
-        matched = (p_norm in cmd or p_norm in exe) if not is_def else ("antigravityprofiles" not in cmd)
-        if matched and pr.get("ProcessId"):
+        if _match_profile_process(pr, p_norm, is_def) and pr.get("ProcessId"):
             pids.add(int(pr["ProcessId"]))
     return sorted(pids)
 
@@ -273,23 +324,18 @@ def list_profiles_detailed(include_sizes: bool = False) -> List[Dict[str, Any]]:
         auth_only = (not is_def) and (pdir / ".auth-only").exists()
         email = get_profile_email(name)
         if not email and is_def:
-            cli_stat = check_cli_auth_status(name, timeout=4)
-            email = cli_stat.get("email") or ""
+            now_mono = time.monotonic()
+            if (now_mono - _DEFAULT_CLI_EMAIL_CACHE["ts"]) > 120.0:
+                cli_stat = check_cli_auth_status(name, timeout=2)
+                _DEFAULT_CLI_EMAIL_CACHE.update({"ts": now_mono, "email": cli_stat.get("email") or ""})
+            email = _DEFAULT_CLI_EMAIL_CACHE["email"]
 
         running_surfaces: List[str] = []
         p_norm = str(pdir).lower()
         for pr in procs:
-            cmd = (pr.get("CommandLine") or "").lower()
-            pname = (pr.get("Name") or "").lower()
-            matched = (p_norm in cmd) if not is_def else ("antigravityprofiles" not in cmd)
-            if not matched:
-                continue
-            if "antigravity ide" in pname or "antigravity-ide" in cmd:
-                running_surfaces.append("ide")
-            elif "antigravity" in pname or "antigravity" in cmd:
-                running_surfaces.append("app")
-            elif "agy" in pname:
-                running_surfaces.append("cli")
+            surf = _match_profile_process(pr, p_norm, is_def)
+            if surf:
+                running_surfaces.append(surf)
 
         running_surfaces = sorted(set(running_surfaces))
         meta = {
@@ -345,12 +391,13 @@ def create_profile_shortcut(profile_name: str) -> Optional[str]:
             / f"Antigravity Wing - {profile_name}.lnk"
         )
         shortcut_path.parent.mkdir(parents=True, exist_ok=True)
+        arg_str = f'"{wing_script}" launch {profile_name}'
         ps = (
             f"$Wsh = New-Object -ComObject WScript.Shell; "
-            f"$S = $Wsh.CreateShortcut('{shortcut_path}'); "
+            f"$S = $Wsh.CreateShortcut({_ps_quote(str(shortcut_path))}); "
             f"$S.TargetPath = 'python.exe'; "
-            f"$S.Arguments = '\"{wing_script}\" launch {profile_name}'; "
-            f"$S.WorkingDirectory = '{ROOT_DIR}'; "
+            f"$S.Arguments = {_ps_quote(arg_str)}; "
+            f"$S.WorkingDirectory = {_ps_quote(str(ROOT_DIR))}; "
             f"$S.Save()"
         )
         try:
@@ -434,6 +481,25 @@ def _ensure_os_profile_layout(pdir: Path) -> None:
             (pdir / sub).mkdir(parents=True, exist_ok=True)
 
 
+def _link_auth_only_profile(name: str, pdir: Path) -> None:
+    """Link shared settings, keybindings, snippets, and extensions from Default."""
+    for surface in ("ide", "app"):
+        user_dir = get_profile_user_data_dir(name, surface) / "User"
+        user_dir.mkdir(parents=True, exist_ok=True)
+        def_data = get_default_user_data_dir(surface) / "User"
+        if def_data.exists():
+            for item in ("settings.json", "keybindings.json", "snippets"):
+                _create_link_with_junction_fallback(def_data / item, user_dir / item)
+
+    def_ext_ide = get_default_extensions_dir("ide")
+    def_ext_app = get_default_extensions_dir("app")
+    _create_link_with_junction_fallback(def_ext_ide, pdir / ".antigravity-ide" / "extensions")
+    _create_link_with_junction_fallback(
+        def_ext_app if def_ext_app.exists() else def_ext_ide,
+        pdir / ".antigravity" / "extensions",
+    )
+
+
 def create_profile(
     name: str,
     auth_only: bool = False,
@@ -457,22 +523,7 @@ def create_profile(
         pdir.mkdir(parents=True, exist_ok=True)
         (pdir / ".auth-only").write_text("", encoding="utf-8")
         _ensure_os_profile_layout(pdir)
-
-        for surface in ("ide", "app"):
-            user_dir = get_profile_user_data_dir(name, surface) / "User"
-            user_dir.mkdir(parents=True, exist_ok=True)
-            def_data = get_default_user_data_dir(surface) / "User"
-            if def_data.exists():
-                for item in ("settings.json", "keybindings.json", "snippets"):
-                    _create_link_with_junction_fallback(def_data / item, user_dir / item)
-
-        def_ext_ide = get_default_extensions_dir("ide")
-        def_ext_app = get_default_extensions_dir("app")
-        _create_link_with_junction_fallback(def_ext_ide, pdir / ".antigravity-ide" / "extensions")
-        _create_link_with_junction_fallback(
-            def_ext_app if def_ext_app.exists() else def_ext_ide,
-            pdir / ".antigravity" / "extensions",
-        )
+        _link_auth_only_profile(name, pdir)
     else:
         _ensure_os_profile_layout(pdir)
         (pdir / ".antigravity-ide" / "extensions").mkdir(parents=True, exist_ok=True)
@@ -587,6 +638,8 @@ def restore_recovery_profile(folder_name: str, new_name: Optional[str] = None) -
         raise FileExistsError(f"Profile '{target_name}' already exists.")
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(rdir), str(dst))
+    if (dst / ".auth-only").exists():
+        _link_auth_only_profile(target_name, dst)
     ensure_auth_isolation(target_name)
     return {"ok": True, "restored_as": target_name}
 
@@ -717,11 +770,11 @@ def launch_profile(
     if target == "cli":
         agy_path = prod["path"]
         if plat == "windows":
-            cmd_parts = [f'& "{agy_path}"']
+            cmd_parts = [f"& {_ps_quote(agy_path)}"]
             if workspace:
-                cmd_parts.append(f'--add-dir "{workspace}"')
+                cmd_parts.extend(["--add-dir", _ps_quote(workspace)])
             if extra_args:
-                cmd_parts.extend(extra_args)
+                cmd_parts.extend(_ps_quote(a) for a in extra_args)
             subprocess.Popen(
                 ["powershell", "-NoExit", "-Command", " ".join(cmd_parts)],
                 env=env,
@@ -783,8 +836,11 @@ def save_template(profile_name: str, template_name: str) -> Dict[str, Any]:
 
 
 def delete_template(template_name: str) -> Dict[str, Any]:
-    tpl = get_templates_dir() / template_name
-    if not tpl.exists():
+    if not validate_profile_name(template_name):
+        raise ValueError("Invalid template name.")
+    tpl_root = get_templates_dir().resolve()
+    tpl = (tpl_root / template_name).resolve()
+    if not tpl.is_relative_to(tpl_root) or not tpl.exists():
         raise FileNotFoundError(f"Template '{template_name}' not found.")
     _unlink_reparse_points(tpl)
     shutil.rmtree(tpl)
@@ -827,7 +883,7 @@ def import_profile_zip(archive_path: Path, custom_name: Optional[str] = None) ->
             parts = member.split("/", 1)
             rel = parts[1] if len(parts) > 1 and parts[0] == top_dir else member
             out = (dest / rel).resolve()
-            if not str(out).startswith(str(dest.resolve())):
+            if not out.is_relative_to(dest.resolve()):
                 continue
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(zf.read(member))
@@ -968,7 +1024,7 @@ def get_completion_script(shell_type: Optional[str] = None) -> str:
     if not shell_type:
         shell_type = "powershell" if get_platform() == "windows" else "bash"
     wing_py = str(ROOT_DIR / "wing.py")
-    cmds = "server tray products network doctor stats status quota refresh-due switch launch new rename clone delete restore export import login convo install-integrations completion version"
+    cmds = "server tray products network doctor stats status quota refresh-due switch launch new rename clone delete restore export import login convo install-integrations completion tunnels version"
     if shell_type == "powershell":
         return (
             f"# Add to your PowerShell $PROFILE:\n"

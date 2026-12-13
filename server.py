@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
+import re
 import subprocess
 import tempfile
 import threading
@@ -14,7 +15,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from core.auth import check_cli_auth_status, get_cli_login_session, start_cli_login, submit_cli_login_code
 from core.conversations import (
@@ -60,6 +61,7 @@ from core.tunnels import (
     list_tunnels,
     set_default_tunnel,
     start_tunnel,
+    stop_all_tunnels,
     stop_tunnel,
     test_tunnel,
 )
@@ -145,22 +147,44 @@ class WingHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         return
 
+    def _allowed_origin(self) -> Optional[str]:
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and re.match(r"^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$", origin, re.IGNORECASE):
+            return origin
+        return None
+
+    def _is_local_request(self) -> bool:
+        host = (self.headers.get("Host") or "").split(":", 1)[0].strip("[]").lower()
+        if host and host not in ("127.0.0.1", "localhost", "::1"):
+            return False
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and not self._allowed_origin():
+            return False
+        return True
+
+    def _send_cors_headers(self) -> None:
+        origin = self._allowed_origin()
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
     def _send_json(self, data: Any, status: int = 200) -> None:
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self._send_cors_headers()
         self.end_headers()
         self.wfile.write(body)
 
     def _send_file_download(self, file_path: Path, download_name: str) -> None:
         data = file_path.read_bytes()
+        safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", download_name)
         self.send_response(200)
         self.send_header("Content-Type", "application/zip")
-        self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+        self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -174,9 +198,7 @@ class WingHandler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self) -> None:
         self.send_response(HTTPStatus.NO_CONTENT)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self._send_cors_headers()
         self.end_headers()
 
     def _serve_static(self, rel_path: str) -> None:
@@ -322,6 +344,8 @@ class WingHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": str(exc)}, status=500)
 
     def do_POST(self) -> None:
+        if not self._is_local_request():
+            return self._send_json({"ok": False, "error": "Forbidden cross-origin request"}, status=403)
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
@@ -495,6 +519,8 @@ class WingHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": str(exc)}, status=400)
 
     def do_PATCH(self) -> None:
+        if not self._is_local_request():
+            return self._send_json({"ok": False, "error": "Forbidden cross-origin request"}, status=403)
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
@@ -550,7 +576,9 @@ def run_server(host: str = "127.0.0.1", port: int = 20129, open_browser: bool = 
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nShutting down Antigravity Wing server.")
+    finally:
         stop_event.set()
+        stop_all_tunnels()
         httpd.server_close()
 
 

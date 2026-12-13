@@ -11,7 +11,11 @@ const I18N = {
     lbl_surfaces: 'SURFACES',
     lbl_network: 'CONNECTIVITY',
     lbl_strategy: 'Strategy',
+    opt_best_quota: 'Best Quota First',
+    opt_round_robin: 'Round-Robin',
+    opt_earliest_reset: 'Earliest Reset',
     lbl_target: 'Target',
+    opt_auto: 'Auto',
     lbl_workspace: 'Workspace',
     lbl_carry: 'Carry Last Chat',
     btn_refresh_due: 'Refresh Due',
@@ -23,13 +27,45 @@ const I18N = {
     btn_new_profile: '+ New Profile',
     hdr_convos: 'Conversations',
     sub_convos: 'Cross-surface explorer for Antigravity App, IDE, and agy CLI',
+    btn_convo_guard: 'Conversation Guard',
+    ph_convo_search: 'Filter by title, UUID, workspace...',
+    th_convo: 'Conversation',
+    th_profile: 'Profile',
+    th_surface: 'Surface',
+    th_artifacts: 'Artifacts',
+    th_modified: 'Modified',
+    th_size: 'Size',
+    th_actions: 'Actions',
     hdr_analytics: 'Storage & Usage',
+    sub_analytics: 'Disk allocation per profile and 90-day conversation activity',
+    btn_rescan_usage: 'Rescan Disk & Usage',
+    hdr_disk_usage: 'Disk Usage',
+    hdr_90day: '90-Day Activity',
     hdr_routing: 'Policy & Bindings',
+    sub_routing: 'Quota failover thresholds, workspace bindings, and reusable templates',
+    hdr_failover_pol: 'Failover & Auto-Refresh Policy',
+    lbl_low_thresh: 'Low-Quota Threshold (%)',
+    lbl_pool_eval: 'Pool Evaluation',
+    opt_pool_any: 'ANY pool below threshold',
+    opt_pool_all: 'ALL pools below threshold',
+    lbl_cache_age: 'Max Cache Age (sec)',
+    lbl_bg_refresh: 'Background Refresh (min)',
+    lbl_close_prev: 'Close previous window on switch',
+    lbl_desktop_alert: 'Desktop alert on low quota',
+    btn_save_policy: 'Save Policy',
+    hdr_ws_bindings: 'Workspace Bindings',
+    ph_bind_path: 'Select recent or enter path...',
+    btn_bind: 'Bind',
+    hdr_templates: 'Profile Templates',
+    ph_tpl_name: 'template-name',
+    btn_save: 'Save',
     hdr_tunnels: 'Tunnels & Proxies',
     sub_tunnels: 'Import HTTP, SOCKS5, V2Ray / Xray (VLESS, VMess, Trojan, SS), WireGuard, or OpenVPN configs',
     btn_refresh_tunnels: 'Refresh Engines',
     hdr_add_tunnel: 'Add Tunnel / Proxy',
     btn_import_file: 'Load .conf / .ovpn',
+    ph_tunnel_name: 'Optional display name (e.g. Germany VLESS)',
+    ph_tunnel_raw: 'Paste vless://, vmess://, trojan://, ss://, socks5://, http://, WireGuard .conf, OpenVPN .ovpn, or JSON config...',
     btn_add_tunnel: 'Import Tunnel',
     hint_tunnel_engines: 'HTTP & SOCKS5 work built-in. VLESS / VMess / Trojan / SS / WireGuard use sing-box or xray.',
     th_tunnel_name: 'Name',
@@ -40,14 +76,82 @@ const I18N = {
     th_tunnel_actions: 'Actions',
     lbl_bound_tunnel: 'Bound Tunnel / VPN (optional)',
     hdr_doctor: 'System, Diagnostics & Updates',
+    sub_doctor: 'Environment health, proxy test, GitHub release tracker, and IDE/MCP setup',
+    btn_run_doctor: 'Run Health Check',
+    hdr_env_checks: 'Environment Checks',
+    hdr_net_diag: 'Network & Proxy Diagnostics',
+    ph_diag_proxy: 'Optional HTTP proxy: http://127.0.0.1:7890',
+    btn_test_conn: 'Test Connection',
     hdr_github_ver: 'GitHub Version & Release Tracker',
+    sub_github_ver: 'Track Antigravity Wing releases and upstream ecosystem repositories',
+    btn_check_gh: 'Check GitHub',
+    btn_pull_upd: 'Pull Update',
+    ph_gh_self: 'Your Antigravity Wing GitHub repo (owner/repo)',
+    btn_save_repo: 'Save Repo',
+    ph_gh_track: 'Track repo (owner/repo)',
+    btn_add_track: 'Add Track',
+    th_repo: 'Repository',
+    th_release: 'Release',
+    th_commit: 'Commit',
+    th_updated: 'Updated',
+    th_stars: 'Stars',
+    hdr_ide_mcp: 'IDE Extension, MCP Server & Shell Completion',
+    sub_ide_mcp: 'Install the Status Bar & Sidebar extension into profiles and register mcp_server.py in mcp_config.json.',
+    btn_install_ext: 'Install IDE Extension & MCP',
+    btn_completion: 'Shell Completion',
     hdr_history: 'Switch History',
+    sub_history: 'Timeline of manual, Round-Robin, and Best-Quota switches',
+    th_time: 'Time (UTC)',
+    th_from: 'From',
+    th_to: 'To',
+    th_reason: 'Reason',
+    th_workspace: 'Workspace',
+    th_carried: 'Carried Chat',
     btn_donate: 'Support Project',
     btn_layout: 'Layout',
     btn_recovery: 'Recovery',
     btn_import_zip: 'Import .zip',
     ph_search_profiles: 'Search profiles, emails, tags, groups...',
     ph_ws: 'Optional project path...',
+    mod_new_prof: 'Create Profile',
+    lbl_prof_name: 'Profile Name (letters, numbers, hyphens)',
+    ph_new_prof: 'e.g. work-pro',
+    lbl_auth_only: 'Auth-Only (share extensions & settings from Default)',
+    lbl_make_shortcut: 'Create OS launcher shortcut',
+    lbl_from_tpl: 'From Template (optional)',
+    opt_empty: '(Empty)',
+    btn_cancel: 'Cancel',
+    btn_create: 'Create',
+    mod_edit_prof: 'Edit Profile',
+    lbl_display_label: 'Display Label',
+    lbl_group: 'Group',
+    ph_group: 'Group (e.g. Work)',
+    lbl_tags: 'Tags (comma-separated)',
+    ph_tags: 'Tags comma-separated',
+    lbl_def_target: 'Default Launch Target',
+    opt_def_auto: 'Default Target: Auto',
+    lbl_priority: 'Routing Priority',
+    ph_priority: 'Priority',
+    lbl_profile_proxy: 'Per-Profile HTTP/HTTPS Proxy (optional)',
+    lbl_notes: 'Notes',
+    ph_notes: 'Optional notes...',
+    btn_shortcut: 'Create Shortcut',
+    btn_clear_cd: 'Clear Cooldown',
+    mod_connect: 'Connect Account',
+    sub_login_modal: 'Runs isolated agy login inside this profile without affecting other accounts.',
+    btn_login_browser: 'Open Browser Login',
+    btn_login_url: 'Generate URL (No-Browser)',
+    lbl_oauth_step1: '1. Open this Google OAuth link and authorize:',
+    btn_open: 'Open',
+    lbl_oauth_step2: '2. Paste authorization code:',
+    ph_auth_code: 'Paste code here...',
+    btn_complete: 'Complete',
+    btn_close: 'Close',
+    mod_copy_convo: 'Copy / Fork Conversation',
+    lbl_dest_prof: 'Destination Profile',
+    lbl_fork_uuid: 'Fork with new UUID',
+    btn_copy_now: 'Copy Now',
+    mod_recovery: 'Deleted Accounts Recovery',
   },
   fa: {
     brand_title: 'آنتی‌گراویتی وینگ',
@@ -61,7 +165,11 @@ const I18N = {
     lbl_surfaces: 'محصولات شناسایی‌شده',
     lbl_network: 'وضعیت اتصال',
     lbl_strategy: 'استراتژی',
+    opt_best_quota: 'بهترین سهمیه',
+    opt_round_robin: 'چرخش نوبتی',
+    opt_earliest_reset: 'نزدیک‌ترین ریست',
     lbl_target: 'برنامه مقصد',
+    opt_auto: 'خودکار',
     lbl_workspace: 'مسیر پروژه',
     lbl_carry: 'انتقال آخرین چت',
     btn_refresh_due: 'رفرش نیازمندها',
@@ -73,13 +181,45 @@ const I18N = {
     btn_new_profile: '+ پروفایل جدید',
     hdr_convos: 'چت‌های سراسری',
     sub_convos: 'جستجو، پیش‌نمایش، کپی، فورک و بازیابی بین همه محصولات',
+    btn_convo_guard: 'نگهبان چت‌ها',
+    ph_convo_search: 'فیلتر بر اساس عنوان، شناسه یا پروژه...',
+    th_convo: 'گفتگو',
+    th_profile: 'پروفایل',
+    th_surface: 'محصول',
+    th_artifacts: 'فایل‌ها',
+    th_modified: 'آخرین تغییر',
+    th_size: 'حجم',
+    th_actions: 'عملیات',
     hdr_analytics: 'تحلیل فضا و میزان مصرف',
+    sub_analytics: 'فضای اشغال‌شده هر پروفایل و فعالیت ۹۰ روزه',
+    btn_rescan_usage: 'اسکن مجدد فضا و آمار',
+    hdr_disk_usage: 'مصرف دیسک',
+    hdr_90day: 'فعالیت ۹۰ روزه',
     hdr_routing: 'سیاست Failover و قالب‌ها',
+    sub_routing: 'تنظیم حد آستانه، اتصال پروژه‌ها به اکانت و قالب‌های آماده',
+    hdr_failover_pol: 'سیاست تغییر اکانت و رفرش خودکار',
+    lbl_low_thresh: 'حد آستانه سهمیه کم (%)',
+    lbl_pool_eval: 'نحوه بررسی دسته‌های مدل',
+    opt_pool_any: 'هر دسته زیر آستانه بود',
+    opt_pool_all: 'همه دسته‌ها زیر آستانه بود',
+    lbl_cache_age: 'عمر کش (ثانیه)',
+    lbl_bg_refresh: 'رفرش پس‌زمینه (دقیقه)',
+    lbl_close_prev: 'بستن پنجره قبلی هنگام سوییچ',
+    lbl_desktop_alert: 'اعلان دسکتاپ برای سهمیه کم',
+    btn_save_policy: 'ذخیره قوانین',
+    hdr_ws_bindings: 'اتصال پوشه پروژه به پروفایل',
+    ph_bind_path: 'انتخاب از تاریخچه یا وارد کردن مسیر...',
+    btn_bind: 'اتصال',
+    hdr_templates: 'قالب‌های پروفایل',
+    ph_tpl_name: 'نام قالب',
+    btn_save: 'ذخیره',
     hdr_tunnels: 'تانل‌ها، VPN و پروکسی',
     sub_tunnels: 'پشتیبانی از V2Ray/Xray (VLESS، VMess، Trojan، SS)، WireGuard، OpenVPN، SOCKS5 و HTTP',
     btn_refresh_tunnels: 'بروزرسانی موتورها',
     hdr_add_tunnel: 'افزودن تانل یا پروکسی جدید',
     btn_import_file: 'انتخاب فایل .conf / .ovpn',
+    ph_tunnel_name: 'نام دلخواه تانل (مثلاً آلمان VLESS)',
+    ph_tunnel_raw: 'لینک vless://، vmess://، trojan://، ss://، socks5://، http:// یا محتوای .conf / .ovpn / JSON را بچسبانید...',
     btn_add_tunnel: 'ثبت و ایمپورت تانل',
     hint_tunnel_engines: 'HTTP و SOCKS5 به صورت داخلی فعال‌اند. لینک‌های V2Ray و WireGuard از sing-box یا xray استفاده می‌کنند.',
     th_tunnel_name: 'نام',
@@ -90,14 +230,82 @@ const I18N = {
     th_tunnel_actions: 'عملیات',
     lbl_bound_tunnel: 'تانل / VPN اختصاصی پروفایل (اختیاری)',
     hdr_doctor: 'سلامت سیستم، پراکسی و آپدیت گیت‌هاب',
+    sub_doctor: 'بررسی سلامت محیط، تست پراکسی، پیگیری نسخه‌های گیت‌هاب و نصب افزونه IDE/MCP',
+    btn_run_doctor: 'بررسی سلامت',
+    hdr_env_checks: 'وضعیت محیط اجرا',
+    hdr_net_diag: 'تست شبکه و پراکسی',
+    ph_diag_proxy: 'پراکسی اختیاری: http://127.0.0.1:7890',
+    btn_test_conn: 'تست اتصال',
     hdr_github_ver: 'بررسی نسخه و آپدیت از گیت‌هاب',
+    sub_github_ver: 'پیگیری ریلیزهای Antigravity Wing و مخازن مرجع',
+    btn_check_gh: 'بررسی گیت‌هاب',
+    btn_pull_upd: 'دریافت آپدیت',
+    ph_gh_self: 'مخزن گیت‌هاب Antigravity Wing (owner/repo)',
+    btn_save_repo: 'ذخیره مخزن',
+    ph_gh_track: 'افزودن مخزن (owner/repo)',
+    btn_add_track: 'پیگیری',
+    th_repo: 'مخزن',
+    th_release: 'نسخه',
+    th_commit: 'کامیت',
+    th_updated: 'بروزرسانی',
+    th_stars: 'ستاره',
+    hdr_ide_mcp: 'افزونه IDE، سرور MCP و تکمیل دستور شل',
+    sub_ide_mcp: 'نصب افزونه نوار وضعیت در پروفایل‌ها و ثبت خودکار mcp_server.py در mcp_config.json',
+    btn_install_ext: 'نصب افزونه IDE و MCP',
+    btn_completion: 'اسکریپت شل',
     hdr_history: 'تاریخچه تغییر اکانت‌ها',
+    sub_history: 'گزارش سوییچ‌های دستی، نوبتی و بهترین سهمیه',
+    th_time: 'زمان (UTC)',
+    th_from: 'از اکانت',
+    th_to: 'به اکانت',
+    th_reason: 'دلیل',
+    th_workspace: 'پروژه',
+    th_carried: 'چت منتقل‌شده',
     btn_donate: 'حمایت مالی (دونیت)',
     btn_layout: 'نمای کارت/فشرده',
     btn_recovery: 'سطل بازیابی',
     btn_import_zip: 'ایمپورت .zip',
     ph_search_profiles: 'جستجو بر اساس نام، ایمیل، تگ یا گروه...',
     ph_ws: 'مسیر اختیاری پروژه...',
+    mod_new_prof: 'ساخت پروفایل جدید',
+    lbl_prof_name: 'نام پروفایل (حروف، اعداد و خط تیره)',
+    ph_new_prof: 'مثلاً work-pro',
+    lbl_auth_only: 'فقط احراز هویت (اشتراک‌گذاری تنظیمات و افزونه‌ها از Default)',
+    lbl_make_shortcut: 'ساخت میانبر اجرا در سیستم‌عامل',
+    lbl_from_tpl: 'ساخت از روی قالب (اختیاری)',
+    opt_empty: '(خالی)',
+    btn_cancel: 'انصراف',
+    btn_create: 'ساختن',
+    mod_edit_prof: 'ویرایش پروفایل',
+    lbl_display_label: 'نام نمایشی',
+    lbl_group: 'گروه',
+    ph_group: 'گروه (مثلاً کاری)',
+    lbl_tags: 'تگ‌ها (با کاما جدا کنید)',
+    ph_tags: 'تگ‌ها با کاما',
+    lbl_def_target: 'برنامه پیش‌فرض اجرا',
+    opt_def_auto: 'پیش‌فرض: خودکار',
+    lbl_priority: 'اولویت روتینگ',
+    ph_priority: 'اولویت',
+    lbl_profile_proxy: 'پراکسی اختصاصی HTTP/HTTPS (اختیاری)',
+    lbl_notes: 'یادداشت‌ها',
+    ph_notes: 'یادداشت اختیاری...',
+    btn_shortcut: 'ساخت میانبر',
+    btn_clear_cd: 'پاک کردن کول‌داون',
+    mod_connect: 'اتصال اکانت گوگل',
+    sub_login_modal: 'اجرای ایزوله agy login برای این پروفایل بدون تداخل با سایر اکانت‌ها',
+    btn_login_browser: 'ورود با مرورگر',
+    btn_login_url: 'ساخت لینک ورود (بدون مرورگر)',
+    lbl_oauth_step1: '۱. لینک زیر را باز کرده و تایید کنید:',
+    btn_open: 'باز کردن',
+    lbl_oauth_step2: '۲. کد تایید را اینجا وارد کنید:',
+    ph_auth_code: 'کد را وارد کنید...',
+    btn_complete: 'تکمیل ورود',
+    btn_close: 'بستن',
+    mod_copy_convo: 'کپی یا فورک گفتگو',
+    lbl_dest_prof: 'پروفایل مقصد',
+    lbl_fork_uuid: 'فورک با شناسه جدید (UUID)',
+    btn_copy_now: 'کپی کن',
+    mod_recovery: 'بازیابی اکانت‌های حذف‌شده',
   },
   ru: {
     brand_title: 'Antigravity Wing',
@@ -111,7 +319,11 @@ const I18N = {
     lbl_surfaces: 'ПРОДУКТЫ',
     lbl_network: 'ПОДКЛЮЧЕНИЕ',
     lbl_strategy: 'Стратегия',
+    opt_best_quota: 'Лучшая квота',
+    opt_round_robin: 'По очереди (RR)',
+    opt_earliest_reset: 'Ранний сброс',
     lbl_target: 'Цель запуска',
+    opt_auto: 'Авто',
     lbl_workspace: 'Рабочая папка',
     lbl_carry: 'Перенести чат',
     btn_refresh_due: 'Обновить устаревшие',
@@ -123,13 +335,45 @@ const I18N = {
     btn_new_profile: '+ Новый профиль',
     hdr_convos: 'Чаты по всем профилям',
     sub_convos: 'Поиск, предпросмотр, копирование и ветвление между App, IDE и CLI',
+    btn_convo_guard: 'Проверка чатов',
+    ph_convo_search: 'Фильтр по названию, UUID, папке...',
+    th_convo: 'Диалог',
+    th_profile: 'Профиль',
+    th_surface: 'Продукт',
+    th_artifacts: 'Файлы',
+    th_modified: 'Изменён',
+    th_size: 'Размер',
+    th_actions: 'Действия',
     hdr_analytics: 'Диск и статистика использования',
+    sub_analytics: 'Занятое место по профилям и активность чатов за 90 дней',
+    btn_rescan_usage: 'Пересчитать статистику',
+    hdr_disk_usage: 'Использование диска',
+    hdr_90day: 'Активность за 90 дней',
     hdr_routing: 'Политики и шаблоны профилей',
+    sub_routing: 'Пороги квот, привязки рабочих папок и шаблоны профилей',
+    hdr_failover_pol: 'Политика автопереключения и обновления',
+    lbl_low_thresh: 'Порог низкой квоты (%)',
+    lbl_pool_eval: 'Проверка пулов моделей',
+    opt_pool_any: 'ЛЮБОЙ пул ниже порога',
+    opt_pool_all: 'ВСЕ пулы ниже порога',
+    lbl_cache_age: 'Макс. возраст кэша (сек)',
+    lbl_bg_refresh: 'Фоновое обновление (мин)',
+    lbl_close_prev: 'Закрывать старое окно при перекл.',
+    lbl_desktop_alert: 'Уведомления о низкой квоте',
+    btn_save_policy: 'Сохранить политику',
+    hdr_ws_bindings: 'Привязка папок к профилям',
+    ph_bind_path: 'Выберите папку или введите путь...',
+    btn_bind: 'Привязать',
+    hdr_templates: 'Шаблоны профилей',
+    ph_tpl_name: 'имя-шаблона',
+    btn_save: 'Сохранить',
     hdr_tunnels: 'Туннели, VPN и прокси',
     sub_tunnels: 'Импорт HTTP, SOCKS5, V2Ray / Xray (VLESS, VMess, Trojan, SS), WireGuard и OpenVPN',
     btn_refresh_tunnels: 'Обновить движки',
     hdr_add_tunnel: 'Добавить туннель / прокси',
     btn_import_file: 'Загрузить .conf / .ovpn',
+    ph_tunnel_name: 'Необязательное имя (напр. Germany VLESS)',
+    ph_tunnel_raw: 'Вставьте ссылку vless://, vmess://, trojan://, ss://, socks5://, http:// или текст .conf / .ovpn / JSON...',
     btn_add_tunnel: 'Импортировать туннель',
     hint_tunnel_engines: 'HTTP и SOCKS5 работают из коробки. VLESS / VMess / Trojan / SS / WireGuard используют sing-box или xray.',
     th_tunnel_name: 'Название',
@@ -140,14 +384,82 @@ const I18N = {
     th_tunnel_actions: 'Действия',
     lbl_bound_tunnel: 'Привязанный туннель / VPN (опционально)',
     hdr_doctor: 'Система, диагностика и обновления',
+    sub_doctor: 'Проверка среды, тест прокси, отслеживание релизов GitHub и интеграция с IDE/MCP',
+    btn_run_doctor: 'Проверить систему',
+    hdr_env_checks: 'Проверка окружения',
+    hdr_net_diag: 'Диагностика сети и прокси',
+    ph_diag_proxy: 'Необязательный прокси: http://127.0.0.1:7890',
+    btn_test_conn: 'Проверить связь',
     hdr_github_ver: 'Версии GitHub и отслеживание релизов',
+    sub_github_ver: 'Следите за релизами Antigravity Wing и исходных репозиториев',
+    btn_check_gh: 'Проверить GitHub',
+    btn_pull_upd: 'Обновить (Pull)',
+    ph_gh_self: 'Ваш репозиторий Wing на GitHub (owner/repo)',
+    btn_save_repo: 'Сохранить',
+    ph_gh_track: 'Отслеживать репо (owner/repo)',
+    btn_add_track: 'Добавить',
+    th_repo: 'Репозиторий',
+    th_release: 'Релиз',
+    th_commit: 'Коммит',
+    th_updated: 'Обновлено',
+    th_stars: 'Звёзды',
+    hdr_ide_mcp: 'Расширение IDE, MCP-сервер и автодополнение',
+    sub_ide_mcp: 'Установите панель переключения в IDE и зарегистрируйте mcp_server.py в mcp_config.json.',
+    btn_install_ext: 'Установить IDE и MCP',
+    btn_completion: 'Скрипт для Shell',
     hdr_history: 'История переключений',
+    sub_history: 'Хронология ручных, RR и Best-Quota переключений',
+    th_time: 'Время (UTC)',
+    th_from: 'Из',
+    th_to: 'В',
+    th_reason: 'Причина',
+    th_workspace: 'Проект',
+    th_carried: 'Перенесённый чат',
     btn_donate: 'Поддержать проект',
     btn_layout: 'Вид списка',
     btn_recovery: 'Корзина',
     btn_import_zip: 'Импорт .zip',
     ph_search_profiles: 'Поиск по профилю, email, тегу или группе...',
     ph_ws: 'Необязательный путь к проекту...',
+    mod_new_prof: 'Создать профиль',
+    lbl_prof_name: 'Имя профиля (буквы, цифры, дефисы)',
+    ph_new_prof: 'напр. work-pro',
+    lbl_auth_only: 'Только вход (общие настройки и расширения из Default)',
+    lbl_make_shortcut: 'Создать ярлык запуска в системе',
+    lbl_from_tpl: 'Из шаблона (опционально)',
+    opt_empty: '(Пустой)',
+    btn_cancel: 'Отмена',
+    btn_create: 'Создать',
+    mod_edit_prof: 'Редактировать профиль',
+    lbl_display_label: 'Отображаемое имя',
+    lbl_group: 'Группа',
+    ph_group: 'Группа (напр. Work)',
+    lbl_tags: 'Теги (через запятую)',
+    ph_tags: 'Теги через запятую',
+    lbl_def_target: 'Цель запуска по умолчанию',
+    opt_def_auto: 'Цель: Авто',
+    lbl_priority: 'Приоритет маршрутизации',
+    ph_priority: 'Приоритет',
+    lbl_profile_proxy: 'HTTP/HTTPS прокси профиля (опционально)',
+    lbl_notes: 'Заметки',
+    ph_notes: 'Необязательные заметки...',
+    btn_shortcut: 'Создать ярлык',
+    btn_clear_cd: 'Сбросить ожидание',
+    mod_connect: 'Подключить Google аккаунт',
+    sub_login_modal: 'Запускает изолированный agy login внутри профиля без влияния на остальные.',
+    btn_login_browser: 'Войти через браузер',
+    btn_login_url: 'Создать ссылку (без браузера)',
+    lbl_oauth_step1: '1. Откройте ссылку OAuth и выполните вход:',
+    btn_open: 'Открыть',
+    lbl_oauth_step2: '2. Вставьте код авторизации:',
+    ph_auth_code: 'Вставьте код...',
+    btn_complete: 'Завершить',
+    btn_close: 'Закрыть',
+    mod_copy_convo: 'Копировать / клонировать чат',
+    lbl_dest_prof: 'Целевой профиль',
+    lbl_fork_uuid: 'Создать новый UUID',
+    btn_copy_now: 'Копировать',
+    mod_recovery: 'Восстановление удалённых аккаунтов',
   },
 };
 
@@ -213,14 +525,21 @@ function barClass(pct) {
   return 'bar-low';
 }
 
-function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function closeAllMenus() {
+  document.querySelectorAll('.dropdown-menu').forEach((m) => m.classList.add('hidden'));
+  openMenuName = null;
+}
+
+function openModal(id) {
+  closeAllMenus();
+  document.getElementById(id).classList.remove('hidden');
+}
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 window.closeModal = closeModal;
 
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.more-wrap')) {
-    document.querySelectorAll('.dropdown-menu').forEach((m) => m.classList.add('hidden'));
-    openMenuName = null;
+    closeAllMenus();
   }
 });
 
@@ -251,12 +570,19 @@ function applyLanguage(lang) {
     if (span && el.tagName === 'BUTTON') span.textContent = dict[key];
     else el.textContent = dict[key];
   });
+  document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-ph');
+    if (dict[key]) el.placeholder = dict[key];
+  });
   const pSearch = document.getElementById('prof-search');
   if (pSearch) pSearch.placeholder = dict.ph_search_profiles;
-  const gWs = document.getElementById('global-workspace');
-  if (gWs) gWs.placeholder = dict.ph_ws;
   renderRecommendations(stateCache.recommendations);
   renderProfiles();
+  renderHealthStatus();
+  if (document.getElementById('tab-tunnels')?.classList.contains('active')) loadTunnels();
+  if (document.getElementById('tab-convos')?.classList.contains('active')) loadConvos();
+  if (document.getElementById('tab-analytics')?.classList.contains('active')) loadAnalytics();
+  if (document.getElementById('tab-routing')?.classList.contains('active') || document.getElementById('tab-history')?.classList.contains('active')) loadRoutingAndHistory();
 }
 
 function renderSurfaces(products) {
@@ -278,9 +604,9 @@ function renderRecommendations(recs) {
   bar.classList.remove('hidden');
   bar.innerHTML = `
     <span style="color:var(--text-3); font-weight:600; font-size:11.5px;">${pickLang(lang, { en: 'RECOMMENDED', fa: 'پیشنهاد هوشمند', ru: 'РЕКОМЕНДУЕМ' })}</span>
-    ${recs.best_overall ? `<button class="btn btn-sm btn-outline" onclick="launchOne('${escHtml(recs.best_overall)}', document.getElementById('target-select').value)">${pickLang(lang, { en: 'Overall:', fa: 'بهترین کلی:', ru: 'Лучший:' })} <strong dir="ltr">${escHtml(recs.best_overall)}</strong></button>` : ''}
-    ${recs.best_gemini ? `<button class="btn btn-sm btn-ghost" onclick="launchOne('${escHtml(recs.best_gemini)}', document.getElementById('target-select').value)">Gemini: <strong dir="ltr">${escHtml(recs.best_gemini)}</strong></button>` : ''}
-    ${recs.best_claude ? `<button class="btn btn-sm btn-ghost" onclick="launchOne('${escHtml(recs.best_claude)}', document.getElementById('target-select').value)">Claude/GPT: <strong dir="ltr">${escHtml(recs.best_claude)}</strong></button>` : ''}
+    ${recs.best_overall ? `<button class="btn btn-sm btn-outline" onclick="launchOne('${escHtml(recs.best_overall)}', document.getElementById('target-select').value)"><span>${pickLang(lang, { en: 'Overall:', fa: 'بهترین کلی:', ru: 'Лучший:' })}</span> <bdi dir="ltr"><strong>${escHtml(recs.best_overall)}</strong></bdi></button>` : ''}
+    ${recs.best_gemini ? `<button class="btn btn-sm btn-ghost" onclick="launchOne('${escHtml(recs.best_gemini)}', document.getElementById('target-select').value)"><bdi dir="ltr">Gemini: <strong>${escHtml(recs.best_gemini)}</strong></bdi></button>` : ''}
+    ${recs.best_claude ? `<button class="btn btn-sm btn-ghost" onclick="launchOne('${escHtml(recs.best_claude)}', document.getElementById('target-select').value)"><bdi dir="ltr">Claude/GPT: <strong>${escHtml(recs.best_claude)}</strong></bdi></button>` : ''}
   `;
 }
 
@@ -354,20 +680,25 @@ function renderProfiles() {
         `;
       }).join('') + `</div>`;
     } else {
+      const qErr = q.status === 'not_signed_in'
+        ? pickLang(lang, { en: 'CLI not signed in', fa: 'نیازمند لاگین CLI', ru: 'Не выполнен вход в CLI' })
+        : q.status === 'error'
+          ? pickLang(lang, { en: 'Error', fa: 'خطا', ru: 'Ошибка' })
+          : pickLang(lang, { en: 'Not fetched', fa: 'بررسی نشده', ru: 'Не получено' });
       quotaHtml = `
         <div class="quota-block">
           <div class="quota-meta">
-            <span>Quota: ${q.status === 'not_signed_in' ? 'CLI not signed in' : escHtml(q.status || 'Not fetched')}</span>
-            <button class="btn btn-sm btn-ghost" onclick="refreshOneQuota('${escHtml(p.name)}')">Check</button>
+            <span>${pickLang(lang, { en: 'Quota', fa: 'سهمیه', ru: 'Квота' })}: ${escHtml(qErr)}</span>
+            <button class="btn btn-sm btn-ghost" onclick="refreshOneQuota('${escHtml(p.name)}')">${pickLang(lang, { en: 'Check', fa: 'بررسی', ru: 'Проверить' })}</button>
           </div>
         </div>
       `;
     }
 
     const healthBadge =
-      p.health === 'cooldown' ? '<span class="tag cooldown">Cooldown</span>' :
-      p.health === 'needs_attention' ? '<span class="tag bad">Needs Login</span>' :
-      p.health === 'disabled' ? '<span class="tag">Disabled</span>' : '';
+      p.health === 'cooldown' ? `<span class="tag cooldown">${pickLang(lang, { en: 'Cooldown', fa: 'کول‌داون', ru: 'Ожидание' })}</span>` :
+      p.health === 'needs_attention' ? `<span class="tag bad">${pickLang(lang, { en: 'Needs Login', fa: 'نیازمند ورود', ru: 'Нужен вход' })}</span>` :
+      p.health === 'disabled' ? `<span class="tag">${pickLang(lang, { en: 'Disabled', fa: 'غیرفعال', ru: 'Отключён' })}</span>` : '';
 
     const tagsHtml = (p.meta?.tags || []).map((t) => `<span class="tag" dir="ltr">#${escHtml(t)}</span>`).join('');
     let netBadge = '';
@@ -396,7 +727,7 @@ function renderProfiles() {
             </div>
             <div class="profile-email" dir="ltr">${escHtml(p.email || pickLang(lang, { en: 'No email detected', fa: 'ایمیل ثبت نشده', ru: 'Email не найден' }))}${escHtml(netBadge)}</div>
           </div>
-          <span class="tag tabular" dir="ltr">${p.convo_count} ${p.convo_count === 1 ? 'chat' : 'chats'}</span>
+          <span class="tag tabular" dir="ltr">${p.convo_count} ${pickLang(lang, { en: p.convo_count === 1 ? 'chat' : 'chats', fa: 'چت', ru: 'чат.' })}</span>
         </div>
 
         ${quotaHtml}
@@ -409,17 +740,17 @@ function renderProfiles() {
           </div>
 
           <div class="launch-group">
-            <button class="btn btn-sm btn-ghost" title="Refresh quota" onclick="refreshOneQuota('${escHtml(p.name)}')">${SVG.refresh}</button>
+            <button class="btn btn-sm btn-ghost" title="${pickLang(lang, { en: 'Refresh quota', fa: 'بروزرسانی سهمیه', ru: 'Обновить квоту' })}" onclick="refreshOneQuota('${escHtml(p.name)}')">${SVG.refresh}</button>
             <div class="more-wrap">
-              <button class="btn btn-sm btn-ghost" title="More actions" onclick="toggleCardMenu('${escHtml(p.name)}', event)">${SVG.more}</button>
+              <button class="btn btn-sm btn-ghost" title="${pickLang(lang, { en: 'More actions', fa: 'عملیات بیشتر', ru: 'Ещё действия' })}" onclick="toggleCardMenu('${escHtml(p.name)}', event)">${SVG.more}</button>
               <div id="menu-${escHtml(p.name)}" class="dropdown-menu ${openMenuName === p.name ? '' : 'hidden'}">
-                <button class="dropdown-item" onclick="openLoginModal('${escHtml(p.name)}')">Connect / Login</button>
-                <button class="dropdown-item" onclick="openEditMetaModal('${escHtml(p.name)}')">Edit Profile & Proxy</button>
-                ${!p.is_default ? `<button class="dropdown-item" onclick="syncSettings('${escHtml(p.name)}')">Sync Settings & Skills</button>` : ''}
-                ${!p.is_default ? `<button class="dropdown-item" onclick="cloneOne('${escHtml(p.name)}')">Clone Profile</button>` : ''}
-                ${!p.is_default ? `<button class="dropdown-item" onclick="renameOne('${escHtml(p.name)}')">Rename Profile</button>` : ''}
-                ${!p.is_default ? `<button class="dropdown-item" onclick="window.open('/api/profiles/${encodeURIComponent(p.name)}/export')">Export .zip</button>` : ''}
-                ${!p.is_default ? `<div class="dropdown-sep"></div><button class="dropdown-item danger" onclick="deleteOne('${escHtml(p.name)}')">Delete Profile</button>` : ''}
+                <button class="dropdown-item" onclick="openLoginModal('${escHtml(p.name)}')">${pickLang(lang, { en: 'Connect / Login', fa: 'اتصال و ورود', ru: 'Войти / Подключить' })}</button>
+                <button class="dropdown-item" onclick="openEditMetaModal('${escHtml(p.name)}')">${pickLang(lang, { en: 'Edit Profile & Proxy', fa: 'ویرایش پروفایل و پراکسی', ru: 'Изменить профиль и прокси' })}</button>
+                ${!p.is_default ? `<button class="dropdown-item" onclick="syncSettings('${escHtml(p.name)}')">${pickLang(lang, { en: 'Sync Settings & Skills', fa: 'همگام‌سازی تنظیمات و مهارت‌ها', ru: 'Синхр. настройки и навыки' })}</button>` : ''}
+                ${!p.is_default ? `<button class="dropdown-item" onclick="cloneOne('${escHtml(p.name)}')">${pickLang(lang, { en: 'Clone Profile', fa: 'کلون پروفایل', ru: 'Клонировать профиль' })}</button>` : ''}
+                ${!p.is_default ? `<button class="dropdown-item" onclick="renameOne('${escHtml(p.name)}')">${pickLang(lang, { en: 'Rename Profile', fa: 'تغییر نام پروفایل', ru: 'Переименовать профиль' })}</button>` : ''}
+                ${!p.is_default ? `<button class="dropdown-item" onclick="window.open('/api/profiles/${encodeURIComponent(p.name)}/export')">${pickLang(lang, { en: 'Export .zip', fa: 'خروجی .zip', ru: 'Экспорт .zip' })}</button>` : ''}
+                ${!p.is_default ? `<div class="dropdown-sep"></div><button class="dropdown-item danger" onclick="deleteOne('${escHtml(p.name)}')">${pickLang(lang, { en: 'Delete Profile', fa: 'حذف پروفایل', ru: 'Удалить профиль' })}</button>` : ''}
               </div>
             </div>
           </div>
@@ -430,20 +761,23 @@ function renderProfiles() {
             <input type="checkbox" ${inRotation ? 'checked' : ''} onchange="toggleRotation('${escHtml(p.name)}', this.checked)" />
             <span>${pickLang(lang, { en: 'Active in rotation', fa: 'فعال در چرخش', ru: 'В ротации' })}</span>
           </label>
-          <span class="tabular" dir="ltr">${q.fetched_at ? (q.is_due ? 'Stale · ' : '') + q.fetched_at.slice(11, 16) + ' UTC' : ''}</span>
+          <span class="tabular" dir="ltr">${q.fetched_at ? (q.is_due ? pickLang(lang, { en: 'Stale · ', fa: 'قدیمی · ', ru: 'Устар. · ' }) : '') + q.fetched_at.slice(11, 16) + ' UTC' : ''}</span>
         </div>
       </div>
     `;
   }).join('');
 
-  const names = allProfiles.map((p) => p.name);
   const fillSelect = (id, includeAll = false) => {
     const sel = document.getElementById(id);
     if (!sel) return;
     const cur = sel.value;
-    sel.innerHTML = (includeAll ? '<option value="">All Profiles</option>' : '') +
-      names.map((n) => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
-    if (cur && names.includes(cur)) sel.value = cur;
+    const allTxt = pickLang(lang, { en: 'All Profiles', fa: 'همه پروفایل‌ها', ru: 'Все профили' });
+    sel.innerHTML = (includeAll ? `<option value="">${allTxt}</option>` : '') +
+      allProfiles.map((p) => {
+        const disp = p.meta?.label && p.meta.label !== p.name ? `${p.meta.label} (${p.name})` : p.name;
+        return `<option value="${escHtml(p.name)}">${escHtml(disp)}</option>`;
+      }).join('');
+    if (cur && allProfiles.some((p) => p.name === cur)) sel.value = cur;
   };
   fillSelect('convo-profile-filter', true);
   fillSelect('bind-profile');
@@ -473,18 +807,29 @@ async function loadRecentWorkspaces() {
   } catch {}
 }
 
+let lastNetHealth = null;
+
+function renderHealthStatus() {
+  const pill = document.getElementById('network-status');
+  if (!pill) return;
+  const lang = stateCache.ui_prefs?.language || 'en';
+  if (!lastNetHealth) return;
+  if (lastNetHealth.reachable) {
+    const onTxt = pickLang(lang, { en: 'Online', fa: 'آنلاین', ru: 'Онлайн' });
+    pill.innerHTML = `<span class="dot ok"></span> ${onTxt}${lastNetHealth.public_ip ? ' · ' + escHtml(lastNetHealth.public_ip) : ''}${lastNetHealth.country ? ' (' + escHtml(lastNetHealth.country) + ')' : ''}`;
+    pill.style.color = 'var(--text)';
+  } else {
+    const offTxt = pickLang(lang, { en: 'Unreachable (Check Proxy)', fa: 'غیرقابل دسترس (پراکسی؟)', ru: 'Недоступно (проверьте прокси)' });
+    pill.innerHTML = `<span class="dot off"></span> ${offTxt}`;
+    pill.style.color = '#fda4af';
+  }
+}
+
 async function loadHealth() {
   try {
     const data = await api('/api/health?network=1');
-    const net = data.network;
-    const pill = document.getElementById('network-status');
-    if (net?.reachable) {
-      pill.innerHTML = `<span class="dot ok"></span> Online${net.public_ip ? ' · ' + escHtml(net.public_ip) : ''}${net.country ? ' (' + escHtml(net.country) + ')' : ''}`;
-      pill.style.color = 'var(--text)';
-    } else {
-      pill.innerHTML = `<span class="dot off"></span> Unreachable (Check Proxy)`;
-      pill.style.color = '#fda4af';
-    }
+    lastNetHealth = data.network;
+    renderHealthStatus();
   } catch {
     document.getElementById('network-status').textContent = 'Health check failed';
   }
@@ -492,6 +837,7 @@ async function loadHealth() {
 
 async function loadConvos() {
   try {
+    const lang = stateCache.ui_prefs?.language || 'en';
     const q = document.getElementById('convo-search').value;
     const prof = document.getElementById('convo-profile-filter').value;
     const data = await api(`/api/convos?q=${encodeURIComponent(q)}&profile=${encodeURIComponent(prof)}`);
@@ -504,47 +850,56 @@ async function loadConvos() {
         <td>${escHtml((c.artifacts || []).join(', ') || '-')}</td>
         <td class="tabular">${escHtml(c.mtime)}</td>
         <td class="tabular">${escHtml(c.size_formatted)}</td>
-        <td class="header-actions">
-          <button class="btn btn-sm btn-ghost" onclick="previewConvo(${idx})">Preview</button>
-          <button class="btn btn-sm btn-outline" onclick="openCopyModal(${idx})">Copy</button>
-          <button class="btn btn-sm btn-ghost" onclick="window.open('/api/convos/export?profile=${encodeURIComponent(c.profile)}&id=${encodeURIComponent(c.id)}')">Zip</button>
-          <button class="btn btn-sm btn-danger" onclick="deleteConvo(${idx})">Delete</button>
+        <td>
+          <div class="table-actions">
+            <button class="btn btn-sm btn-ghost" onclick="previewConvo(${idx})">${pickLang(lang, { en: 'Preview', fa: 'پیش‌نمایش', ru: 'Просмотр' })}</button>
+            <button class="btn btn-sm btn-outline" onclick="openCopyModal(${idx})">${pickLang(lang, { en: 'Copy', fa: 'کپی', ru: 'Копия' })}</button>
+            <button class="btn btn-sm btn-ghost" onclick="window.open('/api/convos/export?profile=${encodeURIComponent(c.profile)}&id=${encodeURIComponent(c.id)}')">Zip</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteConvo(${idx})">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
+          </div>
         </td>
       </tr>
-    `).join('');
+    `).join('') || `<tr><td colspan="7" class="subtitle">${pickLang(lang, { en: 'No conversations found.', fa: 'گفتگویی پیدا نشد.', ru: 'Диалоги не найдены.' })}</td></tr>`;
   } catch (e) { toast(e.message, true); }
 }
 
 async function loadAnalytics() {
   try {
+    const lang = stateCache.ui_prefs?.language || 'en';
     const [stStats, usage] = await Promise.all([api('/api/storage-stats'), api('/api/analytics')]);
     document.getElementById('analytics-kpis').innerHTML = `
-      <div class="kpi-card"><div class="subtitle">Total Conversations</div><div class="kpi-val">${usage.total_conversations}</div></div>
-      <div class="kpi-card"><div class="subtitle">Conversations Size</div><div class="kpi-val">${escHtml(usage.total_size_formatted)}</div></div>
-      <div class="kpi-card"><div class="subtitle">Estimated Tokens</div><div class="kpi-val">${Number(usage.total_estimated_tokens || 0).toLocaleString()}</div></div>
-      <div class="kpi-card"><div class="subtitle">Custom Profiles</div><div class="kpi-val">${(stStats.profiles || []).length}</div></div>
+      <div class="kpi-card"><div class="subtitle">${pickLang(lang, { en: 'Total Conversations', fa: 'کل گفتگوها', ru: 'Всего диалогов' })}</div><div class="kpi-val">${usage.total_conversations}</div></div>
+      <div class="kpi-card"><div class="subtitle">${pickLang(lang, { en: 'Conversations Size', fa: 'حجم گفتگوها', ru: 'Размер чатов' })}</div><div class="kpi-val" dir="ltr">${escHtml(usage.total_size_formatted)}</div></div>
+      <div class="kpi-card"><div class="subtitle">${pickLang(lang, { en: 'Estimated Tokens', fa: 'تخمین توکن', ru: 'Оценка токенов' })}</div><div class="kpi-val">${Number(usage.total_estimated_tokens || 0).toLocaleString()}</div></div>
+      <div class="kpi-card"><div class="subtitle">${pickLang(lang, { en: 'Custom Profiles', fa: 'پروفایل‌های سفارشی', ru: 'Профилей' })}</div><div class="kpi-val">${(stStats.profiles || []).length}</div></div>
     `;
 
-    const maxBytes = Math.max(1, ...(stStats.profiles || []).map((p) => p.size_bytes));
+    const allSizes = [...(stStats.profiles || []), ...(stStats.templates || [])].map((x) => x.size_bytes || 0);
+    const maxBytes = Math.max(1024 * 100, ...allSizes);
+    const barPct = (b) => (b <= 0 ? 0 : Math.min(100, Math.max(2, Math.round((b / maxBytes) * 100))));
+    const lblFor = (name) => {
+      const m = (stateCache.profiles || []).find((p) => p.name === name);
+      return m?.meta?.label && m.meta.label !== name ? `${m.meta.label} (${name})` : name;
+    };
     document.getElementById('storage-bars').innerHTML = [
       ...(stStats.profiles || []).map((p) => `
         <div class="quota-row">
-          <div class="quota-meta"><span>${escHtml(p.name)}</span><span class="tabular">${escHtml(p.size_formatted)}</span></div>
-          <div class="bar-bg"><div class="bar-fill bar-high" style="width:${Math.max(4, Math.round((p.size_bytes / maxBytes) * 100))}%"></div></div>
+          <div class="quota-meta"><span>${escHtml(lblFor(p.name))}</span><span class="tabular" dir="ltr">${escHtml(p.size_formatted)}</span></div>
+          <div class="bar-bg"><div class="bar-fill bar-high" style="width:${barPct(p.size_bytes)}%"></div></div>
         </div>
       `),
       ...(stStats.templates || []).map((t) => `
         <div class="quota-row">
-          <div class="quota-meta"><span>Template: ${escHtml(t.name)}</span><span class="tabular">${escHtml(t.size_formatted)}</span></div>
-          <div class="bar-bg"><div class="bar-fill bar-mid" style="width:${Math.max(4, Math.round((t.size_bytes / maxBytes) * 100))}%"></div></div>
+          <div class="quota-meta"><span>Template: ${escHtml(t.name)}</span><span class="tabular" dir="ltr">${escHtml(t.size_formatted)}</span></div>
+          <div class="bar-bg"><div class="bar-fill bar-mid" style="width:${barPct(t.size_bytes)}%"></div></div>
         </div>
       `),
-    ].join('') || '<div class="subtitle">No custom profiles yet.</div>';
+    ].join('') || `<div class="subtitle">${pickLang(lang, { en: 'No custom profiles yet.', fa: 'هنوز پروفایلی ساخته نشده است.', ru: 'Пользовательских профилей пока нет.' })}</div>`;
 
     document.getElementById('activity-heatmap').innerHTML = (usage.heatmap || []).map((d) => {
       const cls = d.count >= 5 ? 'l3' : d.count >= 2 ? 'l2' : 'l1';
-      return `<div class="heat-cell ${cls}" title="${escHtml(d.date)}: ${d.count} chat(s)"></div>`;
-    }).join('') || '<div class="subtitle">No dated activity found yet.</div>';
+      return `<div class="heat-cell ${cls}" title="${escHtml(d.date)}: ${d.count}"></div>`;
+    }).join('') || `<div class="subtitle">${pickLang(lang, { en: 'No dated activity found yet.', fa: 'هنوز فعالیتی ثبت نشده است.', ru: 'История активности пока пуста.' })}</div>`;
   } catch (e) { toast(e.message, true); }
 }
 
@@ -559,27 +914,28 @@ async function loadRoutingAndHistory() {
     document.getElementById('pol-close-source').checked = Boolean(pol.close_source_on_switch);
     document.getElementById('pol-notify-low').checked = pol.notify_low_quota !== false;
 
+    const lang = stateCache.ui_prefs?.language || 'en';
     const bindings = st.workspace_bindings || {};
     document.getElementById('bindings-list').innerHTML = Object.entries(bindings).map(([ws, prof]) => `
       <div class="list-item">
-        <span class="mono">${escHtml(ws)} → <strong>${escHtml(prof)}</strong></span>
-        <button class="btn btn-sm btn-danger" onclick='removeBinding(${JSON.stringify(ws)})'>Remove</button>
+        <span class="mono" dir="ltr">${escHtml(ws)} → <strong>${escHtml(prof)}</strong></span>
+        <button class="btn btn-sm btn-danger" onclick='removeBinding(${JSON.stringify(ws)})'>${pickLang(lang, { en: 'Remove', fa: 'حذف', ru: 'Удалить' })}</button>
       </div>
-    `).join('') || '<div class="subtitle">No workspace bindings yet.</div>';
+    `).join('') || `<div class="subtitle">${pickLang(lang, { en: 'No workspace bindings yet.', fa: 'هنوز هیچ پروژه‌ای متصل نشده است.', ru: 'Привязок пока нет.' })}</div>`;
 
     const tplList = tpls.templates || [];
     document.getElementById('templates-list').innerHTML = tplList.map((t) => `
       <div class="list-item">
         <span>${escHtml(t.name)}</span>
         <div class="header-actions">
-          <button class="btn btn-sm btn-outline" onclick="createFromTemplatePrompt('${escHtml(t.name)}')">Use</button>
-          <button class="btn btn-sm btn-danger" onclick="deleteTemplate('${escHtml(t.name)}')">Delete</button>
+          <button class="btn btn-sm btn-outline" onclick="createFromTemplatePrompt('${escHtml(t.name)}')">${pickLang(lang, { en: 'Use', fa: 'استفاده', ru: 'Использовать' })}</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteTemplate('${escHtml(t.name)}')">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
         </div>
       </div>
-    `).join('') || '<div class="subtitle">No templates saved.</div>';
+    `).join('') || `<div class="subtitle">${pickLang(lang, { en: 'No templates saved.', fa: 'هیچ قالبی ذخیره نشده است.', ru: 'Сохранённых шаблонов нет.' })}</div>`;
 
     document.getElementById('new-prof-template').innerHTML =
-      '<option value="">(Empty)</option>' + tplList.map((t) => `<option value="${escHtml(t.name)}">${escHtml(t.name)}</option>`).join('');
+      `<option value="">${pickLang(lang, { en: '(Empty)', fa: '(خالی)', ru: '(Пустой)' })}</option>` + tplList.map((t) => `<option value="${escHtml(t.name)}">${escHtml(t.name)}</option>`).join('');
 
     document.getElementById('history-tbody').innerHTML = (st.switch_history || []).map((h) => `
       <tr>
@@ -591,7 +947,7 @@ async function loadRoutingAndHistory() {
         <td class="mono">${escHtml(h.workspace || '-')}</td>
         <td class="mono">${escHtml(h.carried_convo || '-')}</td>
       </tr>
-    `).join('');
+    `).join('') || `<tr><td colspan="7" class="subtitle">${pickLang(lang, { en: 'No account switches recorded yet.', fa: 'هنوز هیچ تغییری ثبت نشده است.', ru: 'Переключений пока не было.' })}</td></tr>`;
   } catch (e) { toast(e.message, true); }
 }
 
@@ -760,12 +1116,22 @@ window.openEditMetaModal = (name) => {
   document.getElementById('meta-target').value = m.default_target || 'auto';
   document.getElementById('meta-priority').value = m.priority ?? 10;
 
+  const lang = stateCache.ui_prefs?.language || 'en';
   const tSel = document.getElementById('meta-tunnel');
   if (tSel) {
     const defId = stateCache.default_tunnel_id;
     const defObj = (stateCache.tunnels || []).find((t) => t.id === defId);
-    const defLabel = defObj ? `Follow Global Default (${defObj.name})` : 'Follow Global Default Tunnel';
-    tSel.innerHTML = `<option value="">${escHtml(defLabel)}</option><option value="__none__">Direct (Bypass Global Tunnel)</option>` +
+    const followTxt = pickLang(lang, {
+      en: defObj ? `Follow Global Default (${defObj.name})` : 'Follow Global Default Tunnel',
+      fa: defObj ? `پیروی از تانل پیش‌فرض (${defObj.name})` : 'پیروی از تانل پیش‌فرض سراسری',
+      ru: defObj ? `Глобальный туннель (${defObj.name})` : 'Глобальный туннель по умолчанию',
+    });
+    const directTxt = pickLang(lang, {
+      en: 'Direct (Bypass Global Tunnel)',
+      fa: 'مستقیم (بدون تانل سراسری)',
+      ru: 'Напрямую (без глобального VPN)',
+    });
+    tSel.innerHTML = `<option value="">${escHtml(followTxt)}</option><option value="__none__">${escHtml(directTxt)}</option>` +
       (stateCache.tunnels || []).map((t) => `<option value="${escHtml(t.id)}">${escHtml(t.name)} [${escHtml(t.kind)}]</option>`).join('');
     tSel.value = m.tunnel_id || '';
   }
@@ -1302,6 +1668,7 @@ async function loadTunnels() {
     const data = await api('/api/tunnels');
     stateCache.tunnels = data.tunnels || [];
     stateCache.default_tunnel_id = data.default_tunnel_id || null;
+    const lang = stateCache.ui_prefs?.language || 'en';
 
     const engBar = document.getElementById('tunnel-engines-bar');
     if (engBar) {
@@ -1312,7 +1679,7 @@ async function loadTunnels() {
         wireguard: 'WireGuard CLI',
         openvpn: 'OpenVPN CLI',
       };
-      engBar.innerHTML = `<span style="color:var(--text-3); font-weight:600; font-size:11.5px;">ENGINES</span>` +
+      engBar.innerHTML = `<span style="color:var(--text-3); font-weight:600; font-size:11.5px;">${pickLang(lang, { en: 'ENGINES', fa: 'موتورها', ru: 'ДВИЖКИ' })}</span>` +
         Object.entries(data.engines || {}).map(([k, v]) => `
           <span class="tag" title="${escHtml(v.path || 'Not installed on PATH')}">
             <span class="dot ${v.installed ? 'ok' : 'off'}"></span>
@@ -1329,11 +1696,11 @@ async function loadTunnels() {
         const isDef = defId === t.id;
         const lt = t.last_test;
         const testHtml = lt
-          ? (lt.ok ? `<span class="tag ok" dir="ltr">${lt.latency_ms ?? '-'}ms${lt.country ? ' · ' + escHtml(lt.country) : ''}${lt.public_ip ? ' · ' + escHtml(lt.public_ip) : ''}</span>` : `<span class="tag bad" title="${escHtml(lt.error || '')}">Error</span>`)
+          ? (lt.ok ? `<span class="tag running" dir="ltr">${lt.latency_ms ?? '-'}ms${lt.country ? ' · ' + escHtml(lt.country) : ''}${lt.public_ip ? ' · ' + escHtml(lt.public_ip) : ''}</span>` : `<span class="tag bad" title="${escHtml(lt.error || '')}">${pickLang(lang, { en: 'Failed', fa: 'خطا', ru: 'Ошибка' })}</span>`)
           : '<span class="subtitle">-</span>';
         const epHtml = t.running
-          ? `<span class="tag ok" dir="ltr"><span class="dot ok"></span> ${escHtml(t.local_proxy_url || 'Running')}</span>`
-          : `<span class="tag">${escHtml(t.kind === 'http' ? (t.url || 'Ready') : 'Stopped')}</span>`;
+          ? `<span class="tag running" dir="ltr"><span class="dot ok"></span> ${escHtml(t.local_proxy_url || 'Running')}</span>`
+          : `<span class="tag">${escHtml(t.kind === 'http' ? pickLang(lang, { en: 'Direct URL', fa: 'لینک مستقیم', ru: 'Прямой URL' }) : pickLang(lang, { en: 'Stopped', fa: 'متوقف', ru: 'Остановлен' }))}</span>`;
         return `
           <tr>
             <td><strong>${escHtml(t.name)}</strong><br><span class="subtitle" dir="ltr">${escHtml(t.id)}</span></td>
@@ -1341,16 +1708,18 @@ async function loadTunnels() {
             <td>${epHtml}</td>
             <td>${testHtml}</td>
             <td>
-              <button class="btn btn-sm ${isDef ? 'btn-primary' : 'btn-ghost'}" onclick="setDefaultTunnel('${isDef ? '' : escHtml(t.id)}')">${isDef ? 'Default' : 'Set Default'}</button>
+              <button class="btn btn-sm ${isDef ? 'btn-primary' : 'btn-ghost'}" onclick="setDefaultTunnel('${isDef ? '' : escHtml(t.id)}')">${isDef ? pickLang(lang, { en: 'Default', fa: 'پیش‌فرض', ru: 'Основной' }) : pickLang(lang, { en: 'Set Default', fa: 'تنظیم پیش‌فرض', ru: 'Сделать осн.' })}</button>
             </td>
-            <td style="white-space:nowrap;">
-              <button class="btn btn-sm btn-outline" onclick="toggleTunnel('${escHtml(t.id)}', ${Boolean(t.running)})">${t.running ? 'Stop' : 'Start'}</button>
-              <button class="btn btn-sm btn-ghost" onclick="testTunnel('${escHtml(t.id)}')">Test</button>
-              <button class="btn btn-sm btn-ghost" style="color:var(--rose);" onclick="deleteTunnel('${escHtml(t.id)}')">Delete</button>
+            <td>
+              <div class="table-actions">
+                <button class="btn btn-sm btn-outline" onclick="toggleTunnel('${escHtml(t.id)}', ${Boolean(t.running)})">${t.running ? pickLang(lang, { en: 'Stop', fa: 'توقف', ru: 'Стоп' }) : pickLang(lang, { en: 'Start', fa: 'شروع', ru: 'Старт' })}</button>
+                <button class="btn btn-sm btn-ghost" onclick="testTunnel('${escHtml(t.id)}')">${pickLang(lang, { en: 'Test', fa: 'تست', ru: 'Тест' })}</button>
+                <button class="btn btn-sm btn-ghost" style="color:var(--rose);" onclick="deleteTunnel('${escHtml(t.id)}')">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
+              </div>
             </td>
           </tr>
         `;
-      }).join('') || '<tr><td colspan="6" class="subtitle">No tunnels imported yet. Paste any proxy URL, V2Ray link, WireGuard .conf, or OpenVPN .ovpn above.</td></tr>';
+      }).join('') || `<tr><td colspan="6" class="subtitle">${pickLang(lang, { en: 'No tunnels imported yet. Paste any proxy URL, V2Ray link, WireGuard .conf, or OpenVPN .ovpn above.', fa: 'هنوز تانلی ثبت نشده است. لینک پروکسی، V2Ray یا فایل WireGuard / OpenVPN را در بالا وارد کنید.', ru: 'Туннели ещё не добавлены. Вставьте ссылку прокси, V2Ray или конфиг WireGuard / OpenVPN выше.' })}</td></tr>`;
     }
   } catch (e) { toast(e.message, true); }
 }
@@ -1368,8 +1737,11 @@ window.testTunnel = async (id) => {
     toast('Testing tunnel connectivity...');
     const res = await api(`/api/tunnels/${encodeURIComponent(id)}/test`, { method: 'POST', body: '{}' });
     toast(res.ok ? `Connected in ${res.latency_ms}ms (${res.public_ip || 'OK'})` : `Test failed: ${res.error}`, !res.ok);
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
     loadTunnels();
-  } catch (e) { toast(e.message, true); }
+  }
 };
 
 window.setDefaultTunnel = async (id) => {

@@ -9,6 +9,7 @@ import re
 import subprocess
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -18,6 +19,7 @@ from .state import load_state, update_state, utc_now_iso
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 CACHE_TTL_SECONDS = 900  # 15 minutes to respect unauthenticated GitHub API rate limits
+_CLI_VER_CACHE: Dict[str, Any] = {"path": None, "version": None}
 
 
 def get_wing_version() -> str:
@@ -96,6 +98,21 @@ def get_local_versions() -> Dict[str, Any]:
             agy_version = json.loads(ver_file.read_text(encoding="utf-8")).get("version")
         except Exception:
             pass
+    if not agy_version and products["cli"]["path"]:
+        cli_p = products["cli"]["path"]
+        if _CLI_VER_CACHE.get("path") == cli_p and _CLI_VER_CACHE.get("version"):
+            agy_version = _CLI_VER_CACHE["version"]
+        else:
+            try:
+                flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+                res = subprocess.run([cli_p, "--version"], capture_output=True, text=True, timeout=2.5, creationflags=flags)
+                if res.returncode == 0 and (res.stdout or res.stderr):
+                    m = re.search(r"(\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?)", (res.stdout or "") + " " + (res.stderr or ""))
+                    if m:
+                        agy_version = m.group(1)
+                        _CLI_VER_CACHE.update({"path": cli_p, "version": agy_version})
+            except Exception:
+                pass
 
     app_version = None
     plat = get_platform()
@@ -232,6 +249,7 @@ def check_all_versions(force: bool = False, cache_only: bool = False) -> Dict[st
 
     updated_any = False
     results: Dict[str, Dict[str, Any]] = {}
+    to_fetch: List[str] = []
 
     for slug in repos_to_check:
         cached = cache.get(slug)
@@ -249,10 +267,19 @@ def check_all_versions(force: bool = False, cache_only: bool = False) -> Dict[st
         if use_cache:
             results[slug] = cached
         else:
-            fresh = check_github_repo(slug)
-            results[slug] = fresh
-            cache[slug] = fresh
-            updated_any = True
+            to_fetch.append(slug)
+
+    if to_fetch:
+        with ThreadPoolExecutor(max_workers=min(6, len(to_fetch))) as pool:
+            futs = {pool.submit(check_github_repo, slug, timeout=5): slug for slug in to_fetch}
+            for fut, slug in futs.items():
+                try:
+                    fresh = fut.result()
+                except Exception as exc:
+                    fresh = {"repo": slug, "ok": False, "error": str(exc), "checked_at": utc_now_iso()}
+                results[slug] = fresh
+                cache[slug] = fresh
+                updated_any = True
 
     if updated_any:
         update_state(lambda s: s.setdefault("updater", {}).__setitem__("cache", cache))

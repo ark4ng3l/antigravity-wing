@@ -7,7 +7,9 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
+import zipfile
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -425,6 +427,81 @@ class AntigravityWingTests(unittest.TestCase):
             api_srv.server_close()
             target_srv.shutdown()
             target_srv.server_close()
+
+    def test_tunnel_validation_legacy_ss_and_fail_closed(self):
+        legacy_b64 = base64.b64encode(b"aes-256-gcm:secret-pass@198.51.100.77:8388").decode("ascii").rstrip("=")
+        parsed_legacy = tunnels.parse_tunnel_input(f"ss://{legacy_b64}#LegacySS")
+        self.assertEqual(parsed_legacy["server"], "198.51.100.77")
+        self.assertEqual(parsed_legacy["port"], 8388)
+        self.assertEqual(parsed_legacy["method"], "aes-256-gcm")
+        self.assertEqual(parsed_legacy["password"], "secret-pass")
+
+        for bad_uri in ("vless://bad", "trojan://nohost", "vmess://bm90anNvbg==", "ss://notbase64"):
+            with self.assertRaises(ValueError):
+                tunnels.parse_tunnel_input(bad_uri)
+
+        profiles.create_profile("failclosed")
+        state.update_state(lambda s: s["profiles_meta"].__setitem__("failclosed", {"tunnel_id": "nonexistent-tun"}))
+        with self.assertRaises(FileNotFoundError):
+            auth.build_profile_env("failclosed")
+
+        ov = tunnels.add_tunnel("client\ndev tun\nproto udp\nremote vpn.example.com 1194\n", name="SysVPN")["tunnel"]
+        with mock.patch.object(tunnels, "start_tunnel", return_value={"ok": True, "id": ov["id"], "local_proxy_url": None, "mode": "system-openvpn"}):
+            tres = tunnels.test_tunnel(ov["id"])
+        self.assertFalse(tres["ok"])
+        listed = tunnels.list_tunnels()
+        stored = next(t for t in listed["tunnels"] if t["id"] == ov["id"])
+        self.assertIsNotNone(stored.get("last_test"))
+        self.assertFalse(stored["last_test"]["ok"])
+
+    def test_security_guards_and_default_process_matching(self):
+        with self.assertRaises(ValueError):
+            profiles.delete_template("../escape")
+
+        # Zip Slip & manifest surface traversal guard in conversation zip import
+        profiles.create_profile("zip-dst")
+        bad_zip = Path(self.tmp.name) / "evil-convo.zip"
+        cid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        with zipfile.ZipFile(bad_zip, "w") as zf:
+            zf.writestr("manifest.json", json.dumps({"id": cid, "surface": "../../outside"}))
+            zf.writestr(f"conversations/{cid}.pb", b"dummy")
+            zf.writestr(f"brain/{cid}/../../escaped.txt", b"pwned")
+        imp = conversations.import_conversation_zip(bad_zip, "zip-dst", fork_new_id=True)
+        self.assertEqual(imp["surface"], "antigravity")
+        self.assertFalse((self.base / "zip-dst" / "escaped.txt").exists())
+        self.assertFalse((self.base / "zip-dst" / ".gemini" / "escaped.txt").exists())
+
+        # Cross-origin POST block on local HTTP server
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), WingHandler)
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/profiles",
+                data=json.dumps({"name": "evil-create"}).encode("utf-8"),
+                headers={"Content-Type": "application/json", "Origin": "https://evil.example"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(req, timeout=5)
+            self.assertEqual(ctx.exception.code, 403)
+            ctx.exception.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+        # Default process matching rejects child renderers / sidecars and honors Default user-data-dir
+        self.assertIsNone(profiles._match_profile_process(
+            {"Name": "Antigravity.exe", "ExecutablePath": "C:\\App\\Antigravity.exe", "CommandLine": "Antigravity.exe --import=file:///sidecar_sdk/register_loader.js"},
+            str(self.real_home).lower(),
+            True,
+        ))
+        def_app_dir = str(paths.get_default_user_data_dir("app"))
+        self.assertEqual(profiles._match_profile_process(
+            {"Name": "Antigravity.exe", "ExecutablePath": "C:\\App\\Antigravity.exe", "CommandLine": f'Antigravity.exe --type=utility --user-data-dir="{def_app_dir}"'},
+            str(self.real_home).lower(),
+            True,
+        ), "app")
 
 
 if __name__ == "__main__":

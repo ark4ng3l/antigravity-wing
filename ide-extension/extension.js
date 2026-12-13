@@ -66,6 +66,15 @@ function requestJson(method, urlPath, body = null) {
   });
 }
 
+function escHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function renderSidebarHtml(data, currentProfile) {
   const profiles = data?.profiles || [];
   const cards = profiles
@@ -77,17 +86,17 @@ function renderSidebarHtml(data, currentProfile) {
       return `
         <div class="card ${isCur ? "active" : ""}">
           <div class="row">
-            <strong>${p.meta?.label || p.name}${isCur ? " (Active)" : ""}</strong>
-            <span class="badge">${p.health || "unknown"}</span>
+            <strong>${escHtml(p.meta?.label || p.name)}${isCur ? " (Active)" : ""}</strong>
+            <span class="badge">${escHtml(p.health || "unknown")}</span>
           </div>
-          <div class="email">${p.email || "not signed in"}</div>
+          <div class="email">${escHtml(p.email || "not signed in")}</div>
           <div class="row metrics">
-            <span>5h: <b>${h5}</b></span>
-            <span>Weekly: <b>${wk}</b></span>
+            <span>5h: <b>${escHtml(h5)}</b></span>
+            <span>Weekly: <b>${escHtml(wk)}</b></span>
           </div>
           <div class="actions">
-            <button onclick="post('switch', {target_profile: '${p.name}'})">Switch</button>
-            <button onclick="post('switch', {target_profile: '${p.name}', carry_last_convo: true})">Switch + Chat</button>
+            <button data-action="switch" data-profile="${escHtml(p.name)}">Switch</button>
+            <button data-action="switch-chat" data-profile="${escHtml(p.name)}">Switch + Chat</button>
           </div>
         </div>`;
     })
@@ -108,15 +117,27 @@ function renderSidebarHtml(data, currentProfile) {
   .badge { font-size: 10px; opacity: 0.75; }
 </style></head><body>
   <div class="top">
-    <button onclick="post('switch', {strategy: 'best-quota'})">⚡ Best Quota</button>
-    <button onclick="post('switch', {strategy: 'round-robin'})">🔄 Next (RR)</button>
-    <button onclick="post('refresh')">↻ Refresh</button>
-    <button onclick="post('dashboard')">🌐 Web UI</button>
+    <button data-action="best">Best Quota</button>
+    <button data-action="rr">Next (RR)</button>
+    <button data-action="refresh">Refresh</button>
+    <button data-action="dashboard">Web UI</button>
   </div>
   ${cards || "<p>Start Antigravity Wing server to see profiles.</p>"}
   <script>
     const vscode = acquireVsCodeApi();
     function post(type, payload) { vscode.postMessage({ type, payload }); }
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const act = btn.dataset.action;
+      const target_profile = btn.dataset.profile;
+      if (act === "switch") post("switch", { target_profile });
+      else if (act === "switch-chat") post("switch", { target_profile, carry_last_convo: true });
+      else if (act === "best") post("switch", { strategy: "best-quota" });
+      else if (act === "rr") post("switch", { strategy: "round-robin" });
+      else if (act === "refresh") post("refresh");
+      else if (act === "dashboard") post("dashboard");
+    });
   </script>
 </body></html>`;
 }

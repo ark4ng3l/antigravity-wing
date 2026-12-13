@@ -343,7 +343,9 @@ def import_conversation_zip(zip_path: Path, dest_profile: str, fork_new_id: bool
         if "manifest.json" in names:
             try:
                 mf = json.loads(zf.read("manifest.json").decode("utf-8"))
-                surface = mf.get("surface") or surface
+                cand_surface = mf.get("surface")
+                if cand_surface in GEMINI_SUBDIRS:
+                    surface = cand_surface
             except Exception:
                 pass
 
@@ -366,11 +368,14 @@ def import_conversation_zip(zip_path: Path, dest_profile: str, fork_new_id: bool
         if fork_new_id and ext == ".db":
             _deep_replace_uuid_in_db(dest_file, orig_stem, target_id)
 
+        dest_brain_resolved = dest_brain_dir.resolve()
         brain_prefix = f"brain/{orig_stem}/"
         for n in names:
             if n.startswith(brain_prefix) and not n.endswith("/"):
                 rel = n[len(brain_prefix):]
-                target_fp = dest_brain_dir / rel
+                target_fp = (dest_brain_dir / rel).resolve()
+                if not target_fp.is_relative_to(dest_brain_resolved):
+                    continue
                 target_fp.parent.mkdir(parents=True, exist_ok=True)
                 data = zf.read(n)
                 if fork_new_id:

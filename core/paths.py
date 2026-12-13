@@ -106,18 +106,22 @@ def discover_products() -> Dict[str, Dict[str, Optional[str]]]:
 
     if plat == "windows":
         local_programs = real_home / "AppData" / "Local" / "Programs"
+        sys_local_programs = Path(os.environ["LOCALAPPDATA"]) / "Programs" if os.environ.get("LOCALAPPDATA") else local_programs
         prog_files = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
         prog_files_x86 = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
 
         app_path = _first_existing([
             local_programs / "antigravity" / "Antigravity.exe",
             local_programs / "Antigravity" / "Antigravity.exe",
+            sys_local_programs / "antigravity" / "Antigravity.exe",
+            sys_local_programs / "Antigravity" / "Antigravity.exe",
             prog_files / "Antigravity" / "Antigravity.exe",
             prog_files_x86 / "Antigravity" / "Antigravity.exe",
         ]) or (Path(w) if (w := shutil.which("antigravity.exe") or shutil.which("antigravity")) else None)
 
         ide_path = _first_existing([
             local_programs / "Antigravity IDE" / "Antigravity IDE.exe",
+            sys_local_programs / "Antigravity IDE" / "Antigravity IDE.exe",
             prog_files / "Antigravity IDE" / "Antigravity IDE.exe",
             prog_files_x86 / "Antigravity IDE" / "Antigravity IDE.exe",
         ])

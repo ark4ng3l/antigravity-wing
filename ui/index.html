@@ -84,15 +84,15 @@
           <div class="field-inline">
             <label data-i18n="lbl_strategy">Strategy</label>
             <select id="strategy-select">
-              <option value="best-quota">Best Quota First</option>
-              <option value="round-robin">Round-Robin</option>
-              <option value="earliest-reset">Earliest Reset</option>
+              <option value="best-quota" data-i18n="opt_best_quota">Best Quota First</option>
+              <option value="round-robin" data-i18n="opt_round_robin">Round-Robin</option>
+              <option value="earliest-reset" data-i18n="opt_earliest_reset">Earliest Reset</option>
             </select>
           </div>
           <div class="field-inline">
             <label data-i18n="lbl_target">Target</label>
             <select id="target-select">
-              <option value="auto">Auto</option>
+              <option value="auto" data-i18n="opt_auto">Auto</option>
               <option value="app">Antigravity App</option>
               <option value="ide">Antigravity IDE</option>
               <option value="cli">agy CLI</option>
@@ -100,7 +100,7 @@
           </div>
           <div class="field-inline field-ws">
             <label data-i18n="lbl_workspace">Workspace</label>
-            <input id="global-workspace" list="recent-ws-datalist" type="text" placeholder="Optional project path..." />
+            <input id="global-workspace" list="recent-ws-datalist" type="text" data-i18n-ph="ph_ws" placeholder="Optional project path..." />
             <datalist id="recent-ws-datalist"></datalist>
           </div>
           <label class="toggle-check">
@@ -163,12 +163,12 @@
             <p class="subtitle" data-i18n="sub_convos">Cross-surface explorer for Antigravity App, IDE, and agy CLI</p>
           </div>
           <div class="header-actions">
-            <button id="btn-check-orphans" class="btn btn-ghost">Conversation Guard</button>
-            <button id="btn-import-convo" class="btn btn-outline">Import .zip</button>
+            <button id="btn-check-orphans" class="btn btn-ghost" data-i18n="btn_convo_guard">Conversation Guard</button>
+            <button id="btn-import-convo" class="btn btn-outline" data-i18n="btn_import_zip">Import .zip</button>
             <select id="convo-profile-filter">
               <option value="">All Profiles</option>
             </select>
-            <input id="convo-search" type="search" placeholder="Filter by title, UUID, workspace..." />
+            <input id="convo-search" type="search" data-i18n-ph="ph_convo_search" placeholder="Filter by title, UUID, workspace..." />
           </div>
         </div>
 
@@ -178,13 +178,13 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>Conversation</th>
-                <th>Profile</th>
-                <th>Surface</th>
-                <th>Artifacts</th>
-                <th>Modified</th>
-                <th>Size</th>
-                <th>Actions</th>
+                <th data-i18n="th_convo">Conversation</th>
+                <th data-i18n="th_profile">Profile</th>
+                <th data-i18n="th_surface">Surface</th>
+                <th data-i18n="th_artifacts">Artifacts</th>
+                <th data-i18n="th_modified">Modified</th>
+                <th data-i18n="th_size">Size</th>
+                <th data-i18n="th_actions">Actions</th>
               </tr>
             </thead>
             <tbody id="convos-tbody"></tbody>
@@ -197,20 +197,20 @@
         <div class="panel-header">
           <div>
             <h2 data-i18n="hdr_analytics">Storage & Usage</h2>
-            <p class="subtitle">Disk allocation per profile and 90-day conversation activity</p>
+            <p class="subtitle" data-i18n="sub_analytics">Disk allocation per profile and 90-day conversation activity</p>
           </div>
-          <button id="btn-reload-analytics" class="btn btn-outline">Rescan Disk & Usage</button>
+          <button id="btn-reload-analytics" class="btn btn-outline" data-i18n="btn_rescan_usage">Rescan Disk & Usage</button>
         </div>
 
         <div id="analytics-kpis" class="kpi-grid"></div>
 
         <div class="split-grid">
           <div class="card">
-            <h3>Disk Usage</h3>
+            <h3 data-i18n="hdr_disk_usage">Disk Usage</h3>
             <div id="storage-bars" class="bars-stack"></div>
           </div>
           <div class="card">
-            <h3>90-Day Activity</h3>
+            <h3 data-i18n="hdr_90day">90-Day Activity</h3>
             <div id="activity-heatmap" class="heatmap-grid"></div>
           </div>
         </div>
@@ -221,63 +221,63 @@
         <div class="panel-header">
           <div>
             <h2 data-i18n="hdr_routing">Policy & Bindings</h2>
-            <p class="subtitle">Quota failover thresholds, workspace bindings, and reusable templates</p>
+            <p class="subtitle" data-i18n="sub_routing">Quota failover thresholds, workspace bindings, and reusable templates</p>
           </div>
         </div>
 
         <div class="card section-spacer">
-          <h3>Failover & Auto-Refresh Policy</h3>
+          <h3 data-i18n="hdr_failover_pol">Failover & Auto-Refresh Policy</h3>
           <div class="policy-grid">
             <div class="control-group">
-              <label>Low-Quota Threshold (%)</label>
+              <label data-i18n="lbl_low_thresh">Low-Quota Threshold (%)</label>
               <input id="pol-threshold" type="number" min="0" max="90" step="1" />
             </div>
             <div class="control-group">
-              <label>Pool Evaluation</label>
+              <label data-i18n="lbl_pool_eval">Pool Evaluation</label>
               <select id="pol-pool-mode">
-                <option value="any">ANY pool below threshold</option>
-                <option value="all">ALL pools below threshold</option>
+                <option value="any" data-i18n="opt_pool_any">ANY pool below threshold</option>
+                <option value="all" data-i18n="opt_pool_all">ALL pools below threshold</option>
               </select>
             </div>
             <div class="control-group">
-              <label>Max Cache Age (sec)</label>
+              <label data-i18n="lbl_cache_age">Max Cache Age (sec)</label>
               <input id="pol-cache-age" type="number" min="60" step="60" />
             </div>
             <div class="control-group">
-              <label>Background Refresh (min)</label>
+              <label data-i18n="lbl_bg_refresh">Background Refresh (min)</label>
               <input id="pol-auto-refresh" type="number" min="1" max="120" />
             </div>
             <label class="toggle-check">
               <input id="pol-close-source" type="checkbox" />
-              <span>Close previous window on switch</span>
+              <span data-i18n="lbl_close_prev">Close previous window on switch</span>
             </label>
             <label class="toggle-check">
               <input id="pol-notify-low" type="checkbox" />
-              <span>Desktop alert on low quota</span>
+              <span data-i18n="lbl_desktop_alert">Desktop alert on low quota</span>
             </label>
           </div>
           <div class="card-footer-actions">
-            <button id="btn-save-policy" class="btn btn-primary">Save Policy</button>
+            <button id="btn-save-policy" class="btn btn-primary" data-i18n="btn_save_policy">Save Policy</button>
           </div>
         </div>
 
         <div class="split-grid">
           <div class="card">
-            <h3>Workspace Bindings</h3>
+            <h3 data-i18n="hdr_ws_bindings">Workspace Bindings</h3>
             <div class="inline-form">
-              <input id="bind-path" list="recent-ws-datalist" type="text" placeholder="Select recent or enter path..." />
+              <input id="bind-path" list="recent-ws-datalist" type="text" data-i18n-ph="ph_bind_path" placeholder="Select recent or enter path..." />
               <select id="bind-profile"></select>
-              <button id="btn-add-binding" class="btn btn-primary">Bind</button>
+              <button id="btn-add-binding" class="btn btn-primary" data-i18n="btn_bind">Bind</button>
             </div>
             <div id="bindings-list" class="list-stack"></div>
           </div>
 
           <div class="card">
-            <h3>Profile Templates</h3>
+            <h3 data-i18n="hdr_templates">Profile Templates</h3>
             <div class="inline-form">
               <select id="tpl-source-profile"></select>
-              <input id="tpl-name" type="text" placeholder="template-name" />
-              <button id="btn-save-template" class="btn btn-primary">Save</button>
+              <input id="tpl-name" type="text" data-i18n-ph="ph_tpl_name" placeholder="template-name" />
+              <button id="btn-save-template" class="btn btn-primary" data-i18n="btn_save">Save</button>
             </div>
             <div id="templates-list" class="list-stack"></div>
           </div>
@@ -289,22 +289,22 @@
         <div class="panel-header">
           <div>
             <h2 data-i18n="hdr_doctor">System, Diagnostics & Updates</h2>
-            <p class="subtitle">Environment health, proxy test, GitHub release tracker, and IDE/MCP setup</p>
+            <p class="subtitle" data-i18n="sub_doctor">Environment health, proxy test, GitHub release tracker, and IDE/MCP setup</p>
           </div>
-          <button id="btn-run-doctor" class="btn btn-outline">Run Health Check</button>
+          <button id="btn-run-doctor" class="btn btn-outline" data-i18n="btn_run_doctor">Run Health Check</button>
         </div>
 
         <div class="split-grid section-spacer">
           <div class="card">
-            <h3>Environment Checks</h3>
+            <h3 data-i18n="hdr_env_checks">Environment Checks</h3>
             <div id="doctor-checks" class="list-stack"></div>
           </div>
 
           <div class="card">
-            <h3>Network & Proxy Diagnostics</h3>
+            <h3 data-i18n="hdr_net_diag">Network & Proxy Diagnostics</h3>
             <div class="inline-form">
-              <input id="diag-proxy-url" type="text" placeholder="Optional HTTP proxy: http://127.0.0.1:7890" />
-              <button id="btn-run-diag" class="btn btn-primary">Test Connection</button>
+              <input id="diag-proxy-url" type="text" data-i18n-ph="ph_diag_proxy" placeholder="Optional HTTP proxy: http://127.0.0.1:7890" />
+              <button id="btn-run-diag" class="btn btn-primary" data-i18n="btn_test_conn">Test Connection</button>
             </div>
             <div id="diag-result" class="list-stack"></div>
           </div>
@@ -314,44 +314,46 @@
           <div class="card-top-row">
             <div>
               <h3 data-i18n="hdr_github_ver">GitHub Version & Release Tracker</h3>
-              <p class="subtitle">Track Antigravity Wing releases and upstream ecosystem repositories</p>
+              <p class="subtitle" data-i18n="sub_github_ver">Track Antigravity Wing releases and upstream ecosystem repositories</p>
             </div>
             <div class="header-actions">
-              <button id="btn-check-github" class="btn btn-primary">Check GitHub</button>
-              <button id="btn-git-pull" class="btn btn-outline hidden">Pull Update</button>
+              <button id="btn-check-github" class="btn btn-primary" data-i18n="btn_check_gh">Check GitHub</button>
+              <button id="btn-git-pull" class="btn btn-outline hidden" data-i18n="btn_pull_upd">Pull Update</button>
             </div>
           </div>
 
           <div id="local-versions-bar" class="rec-bar"></div>
 
           <div class="inline-form">
-            <input id="studio-gh-repo" type="text" placeholder="Your Antigravity Wing GitHub repo (owner/repo)" />
-            <button id="btn-save-studio-repo" class="btn btn-ghost">Save Repo</button>
-            <input id="add-tracked-repo" type="text" placeholder="Track repo (owner/repo)" />
-            <button id="btn-add-tracked-repo" class="btn btn-outline">Add Track</button>
+            <input id="studio-gh-repo" type="text" data-i18n-ph="ph_gh_self" placeholder="Your Antigravity Wing GitHub repo (owner/repo)" />
+            <button id="btn-save-studio-repo" class="btn btn-ghost" data-i18n="btn_save_repo">Save Repo</button>
+            <input id="add-tracked-repo" type="text" data-i18n-ph="ph_gh_track" placeholder="Track repo (owner/repo)" />
+            <button id="btn-add-tracked-repo" class="btn btn-outline" data-i18n="btn_add_track">Add Track</button>
           </div>
 
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Repository</th>
-                <th>Release</th>
-                <th>Commit</th>
-                <th>Updated</th>
-                <th>Stars</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="github-repos-tbody"></tbody>
-          </table>
+          <div class="table-wrap" style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="th_repo">Repository</th>
+                  <th data-i18n="th_release">Release</th>
+                  <th data-i18n="th_commit">Commit</th>
+                  <th data-i18n="th_updated">Updated</th>
+                  <th data-i18n="th_stars">Stars</th>
+                  <th data-i18n="th_actions">Action</th>
+                </tr>
+              </thead>
+              <tbody id="github-repos-tbody"></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="card">
-          <h3>IDE Extension, MCP Server & Shell Completion</h3>
-          <p class="subtitle" style="margin-bottom:12px;">Install the Status Bar & Sidebar extension into profiles and register <code>mcp_server.py</code> in <code>mcp_config.json</code>.</p>
+          <h3 data-i18n="hdr_ide_mcp">IDE Extension, MCP Server & Shell Completion</h3>
+          <p class="subtitle" style="margin-bottom:12px;" data-i18n="sub_ide_mcp">Install the Status Bar & Sidebar extension into profiles and register mcp_server.py in mcp_config.json.</p>
           <div class="header-actions">
-            <button id="btn-install-integrations" class="btn btn-primary">Install IDE Extension & MCP</button>
-            <button id="btn-show-completion" class="btn btn-outline">Shell Completion</button>
+            <button id="btn-install-integrations" class="btn btn-primary" data-i18n="btn_install_ext">Install IDE Extension & MCP</button>
+            <button id="btn-show-completion" class="btn btn-outline" data-i18n="btn_completion">Shell Completion</button>
           </div>
           <pre id="integration-output" class="mini-logs hidden" style="margin-top:12px; max-height:200px;"></pre>
         </div>
@@ -372,11 +374,11 @@
         <div class="card section-spacer">
           <h3 data-i18n="hdr_add_tunnel">Add Tunnel / Proxy</h3>
           <div class="inline-form">
-            <input id="tunnel-name-input" type="text" placeholder="Optional display name (e.g. Germany VLESS)" />
+            <input id="tunnel-name-input" type="text" data-i18n-ph="ph_tunnel_name" placeholder="Optional display name (e.g. Germany VLESS)" />
             <input id="tunnel-file-input" type="file" accept=".conf,.ovpn,.json,.txt" class="hidden" />
             <button id="btn-tunnel-upload" class="btn btn-outline" data-i18n="btn_import_file">Load .conf / .ovpn</button>
           </div>
-          <textarea id="tunnel-raw-input" rows="4" style="width:100%; background:var(--bg-canvas); border:1px solid var(--border); border-radius:var(--r-sm); color:var(--text); padding:9px 11px; font-family:ui-monospace,Consolas,monospace; font-size:12px; resize:vertical;" placeholder="Paste vless://, vmess://, trojan://, ss://, socks5://, http://, WireGuard .conf, OpenVPN .ovpn, or JSON config..."></textarea>
+          <textarea id="tunnel-raw-input" rows="4" style="width:100%; background:var(--bg-canvas); border:1px solid var(--border); border-radius:7px; color:var(--text); padding:9px 11px; font-family:ui-monospace,Consolas,monospace; font-size:12px; resize:vertical;" data-i18n-ph="ph_tunnel_raw" placeholder="Paste vless://, vmess://, trojan://, ss://, socks5://, http://, WireGuard .conf, OpenVPN .ovpn, or JSON config..."></textarea>
           <div style="margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <button id="btn-add-tunnel" class="btn btn-primary" data-i18n="btn_add_tunnel">Import Tunnel</button>
             <span class="subtitle" data-i18n="hint_tunnel_engines">HTTP & SOCKS5 work built-in. VLESS / VMess / Trojan / SS / WireGuard use sing-box or xray.</span>
@@ -405,20 +407,20 @@
         <div class="panel-header">
           <div>
             <h2 data-i18n="hdr_history">Switch History</h2>
-            <p class="subtitle">Timeline of manual, Round-Robin, and Best-Quota switches</p>
+            <p class="subtitle" data-i18n="sub_history">Timeline of manual, Round-Robin, and Best-Quota switches</p>
           </div>
         </div>
         <div class="card table-card">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Time (UTC)</th>
-                <th>From</th>
-                <th>To</th>
-                <th>Reason</th>
-                <th>Surface</th>
-                <th>Workspace</th>
-                <th>Carried Chat</th>
+                <th data-i18n="th_time">Time (UTC)</th>
+                <th data-i18n="th_from">From</th>
+                <th data-i18n="th_to">To</th>
+                <th data-i18n="th_reason">Reason</th>
+                <th data-i18n="th_surface">Surface</th>
+                <th data-i18n="th_workspace">Workspace</th>
+                <th data-i18n="th_carried">Carried Chat</th>
               </tr>
             </thead>
             <tbody id="history-tbody"></tbody>
@@ -431,24 +433,24 @@
   <!-- MODAL: NEW PROFILE -->
   <div id="modal-new-profile" class="modal hidden">
     <div class="modal-card">
-      <h3>Create Profile</h3>
+      <h3 data-i18n="mod_new_prof">Create Profile</h3>
       <div class="form-col">
-        <label>Profile Name (letters, numbers, hyphens)</label>
-        <input id="new-prof-name" type="text" placeholder="e.g. work-pro" />
+        <label data-i18n="lbl_prof_name">Profile Name (letters, numbers, hyphens)</label>
+        <input id="new-prof-name" type="text" data-i18n-ph="ph_new_prof" placeholder="e.g. work-pro" />
         <label class="toggle-check">
           <input id="new-prof-auth-only" type="checkbox" />
-          <span>Auth-Only (share extensions & settings from Default)</span>
+          <span data-i18n="lbl_auth_only">Auth-Only (share extensions & settings from Default)</span>
         </label>
         <label class="toggle-check">
           <input id="new-prof-shortcut" type="checkbox" checked />
-          <span>Create OS launcher shortcut</span>
+          <span data-i18n="lbl_make_shortcut">Create OS launcher shortcut</span>
         </label>
-        <label>From Template (optional)</label>
-        <select id="new-prof-template"><option value="">(Empty)</option></select>
+        <label data-i18n="lbl_from_tpl">From Template (optional)</label>
+        <select id="new-prof-template"><option value="" data-i18n="opt_empty">(Empty)</option></select>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal('modal-new-profile')">Cancel</button>
-        <button id="btn-confirm-new-profile" class="btn btn-primary">Create</button>
+        <button class="btn btn-ghost" data-i18n="btn_cancel" onclick="closeModal('modal-new-profile')">Cancel</button>
+        <button id="btn-confirm-new-profile" class="btn btn-primary" data-i18n="btn_create">Create</button>
       </div>
     </div>
   </div>
@@ -456,38 +458,50 @@
   <!-- MODAL: EDIT META -->
   <div id="modal-edit-meta" class="modal hidden">
     <div class="modal-card">
-      <h3>Edit Profile — <span id="edit-meta-name"></span></h3>
+      <h3><span data-i18n="mod_edit_prof">Edit Profile</span> — <span id="edit-meta-name"></span></h3>
       <div class="form-col">
-        <label>Display Label</label>
+        <label data-i18n="lbl_display_label">Display Label</label>
         <input id="meta-label" type="text" />
-        <div class="inline-form" style="margin:0;">
-          <input id="meta-group" type="text" placeholder="Group (e.g. Work)" />
-          <input id="meta-tags" type="text" placeholder="Tags comma-separated" />
+        <div class="policy-grid" style="grid-template-columns: 1fr 1fr;">
+          <div class="control-group">
+            <label data-i18n="lbl_group">Group</label>
+            <input id="meta-group" type="text" data-i18n-ph="ph_group" placeholder="Group (e.g. Work)" />
+          </div>
+          <div class="control-group">
+            <label data-i18n="lbl_tags">Tags (comma-separated)</label>
+            <input id="meta-tags" type="text" data-i18n-ph="ph_tags" placeholder="Tags comma-separated" />
+          </div>
         </div>
-        <div class="inline-form" style="margin:0;">
-          <select id="meta-target">
-            <option value="auto">Default Target: Auto</option>
-            <option value="app">Antigravity App</option>
-            <option value="ide">Antigravity IDE</option>
-            <option value="cli">agy CLI</option>
-          </select>
-          <input id="meta-priority" type="number" min="1" max="100" placeholder="Priority" />
+        <div class="policy-grid" style="grid-template-columns: 1fr 1fr;">
+          <div class="control-group">
+            <label data-i18n="lbl_def_target">Default Launch Target</label>
+            <select id="meta-target">
+              <option value="auto" data-i18n="opt_def_auto">Default Target: Auto</option>
+              <option value="app">Antigravity App</option>
+              <option value="ide">Antigravity IDE</option>
+              <option value="cli">agy CLI</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label data-i18n="lbl_priority">Routing Priority</label>
+            <input id="meta-priority" type="number" min="1" max="100" data-i18n-ph="ph_priority" placeholder="Priority" />
+          </div>
         </div>
         <label data-i18n="lbl_bound_tunnel">Bound Tunnel / VPN (optional)</label>
         <select id="meta-tunnel">
           <option value="">Follow Global Default Tunnel</option>
           <option value="__none__">Direct (Bypass Global Tunnel)</option>
         </select>
-        <label>Per-Profile HTTP/HTTPS Proxy (optional)</label>
+        <label data-i18n="lbl_profile_proxy">Per-Profile HTTP/HTTPS Proxy (optional)</label>
         <input id="meta-proxy" type="text" placeholder="http://127.0.0.1:7890" />
-        <label>Notes</label>
-        <input id="meta-notes" type="text" placeholder="Optional notes..." />
+        <label data-i18n="lbl_notes">Notes</label>
+        <input id="meta-notes" type="text" data-i18n-ph="ph_notes" placeholder="Optional notes..." />
       </div>
       <div class="modal-actions">
-        <button id="btn-create-shortcut" class="btn btn-ghost">Create Shortcut</button>
-        <button id="btn-clear-cooldown" class="btn btn-ghost">Clear Cooldown</button>
-        <button class="btn btn-ghost" onclick="closeModal('modal-edit-meta')">Cancel</button>
-        <button id="btn-save-meta" class="btn btn-primary">Save</button>
+        <button id="btn-create-shortcut" class="btn btn-ghost" data-i18n="btn_shortcut">Create Shortcut</button>
+        <button id="btn-clear-cooldown" class="btn btn-ghost" data-i18n="btn_clear_cd">Clear Cooldown</button>
+        <button class="btn btn-ghost" data-i18n="btn_cancel" onclick="closeModal('modal-edit-meta')">Cancel</button>
+        <button id="btn-save-meta" class="btn btn-primary" data-i18n="btn_save">Save</button>
       </div>
     </div>
   </div>
@@ -495,27 +509,27 @@
   <!-- MODAL: LOGIN -->
   <div id="modal-login" class="modal hidden">
     <div class="modal-card">
-      <h3>Connect Account — <span id="login-prof-title"></span></h3>
-      <p class="subtitle">Runs isolated <code>agy login</code> inside this profile without affecting other accounts.</p>
+      <h3><span data-i18n="mod_connect">Connect Account</span> — <span id="login-prof-title"></span></h3>
+      <p class="subtitle" data-i18n="sub_login_modal">Runs isolated agy login inside this profile without affecting other accounts.</p>
       <div class="login-modes">
-        <button id="btn-login-browser" class="btn btn-primary">Open Browser Login</button>
-        <button id="btn-login-nobrowser" class="btn btn-outline">Generate URL (No-Browser)</button>
+        <button id="btn-login-browser" class="btn btn-primary" data-i18n="btn_login_browser">Open Browser Login</button>
+        <button id="btn-login-nobrowser" class="btn btn-outline" data-i18n="btn_login_url">Generate URL (No-Browser)</button>
       </div>
       <div id="nobrowser-box" class="nobrowser-box hidden">
-        <label>1. Open this Google OAuth link and authorize:</label>
+        <label data-i18n="lbl_oauth_step1">1. Open this Google OAuth link and authorize:</label>
         <div class="copy-row">
           <input id="login-auth-url" type="text" readonly />
-          <button id="btn-open-auth-url" class="btn btn-ghost">Open</button>
+          <button id="btn-open-auth-url" class="btn btn-ghost" data-i18n="btn_open">Open</button>
         </div>
-        <label>2. Paste authorization code:</label>
+        <label data-i18n="lbl_oauth_step2">2. Paste authorization code:</label>
         <div class="copy-row">
-          <input id="login-auth-code" type="text" placeholder="Paste code here..." />
-          <button id="btn-submit-auth-code" class="btn btn-primary">Complete</button>
+          <input id="login-auth-code" type="text" data-i18n-ph="ph_auth_code" placeholder="Paste code here..." />
+          <button id="btn-submit-auth-code" class="btn btn-primary" data-i18n="btn_complete">Complete</button>
         </div>
         <pre id="login-logs" class="mini-logs"></pre>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal('modal-login')">Close</button>
+        <button class="btn btn-ghost" data-i18n="btn_close" onclick="closeModal('modal-login')">Close</button>
       </div>
     </div>
   </div>
@@ -527,7 +541,7 @@
       <p id="prev-convo-meta" class="subtitle"></p>
       <div id="prev-convo-body" class="preview-scroll"></div>
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal('modal-preview-convo')">Close</button>
+        <button class="btn btn-ghost" data-i18n="btn_close" onclick="closeModal('modal-preview-convo')">Close</button>
       </div>
     </div>
   </div>
@@ -535,19 +549,19 @@
   <!-- MODAL: COPY CONVO -->
   <div id="modal-copy-convo" class="modal hidden">
     <div class="modal-card">
-      <h3>Copy / Fork Conversation</h3>
+      <h3 data-i18n="mod_copy_convo">Copy / Fork Conversation</h3>
       <p id="copy-convo-desc" class="subtitle"></p>
       <div class="form-col">
-        <label>Destination Profile</label>
+        <label data-i18n="lbl_dest_prof">Destination Profile</label>
         <select id="copy-convo-dest"></select>
         <label class="toggle-check">
           <input id="copy-convo-fork" type="checkbox" />
-          <span>Fork with new UUID</span>
+          <span data-i18n="lbl_fork_uuid">Fork with new UUID</span>
         </label>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal('modal-copy-convo')">Cancel</button>
-        <button id="btn-confirm-copy-convo" class="btn btn-primary">Copy Now</button>
+        <button class="btn btn-ghost" data-i18n="btn_cancel" onclick="closeModal('modal-copy-convo')">Cancel</button>
+        <button id="btn-confirm-copy-convo" class="btn btn-primary" data-i18n="btn_copy_now">Copy Now</button>
       </div>
     </div>
   </div>
@@ -555,10 +569,10 @@
   <!-- MODAL: RECOVERY BIN -->
   <div id="modal-recovery" class="modal hidden">
     <div class="modal-card">
-      <h3>Deleted Accounts Recovery</h3>
+      <h3 data-i18n="mod_recovery">Deleted Accounts Recovery</h3>
       <div id="recovery-list" class="list-stack"></div>
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal('modal-recovery')">Close</button>
+        <button class="btn btn-ghost" data-i18n="btn_close" onclick="closeModal('modal-recovery')">Close</button>
       </div>
     </div>
   </div>
@@ -570,7 +584,7 @@
       <p id="donate-modal-subtitle" class="subtitle"></p>
       <div id="donate-modal-body" class="form-col"></div>
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal('modal-donate')">Close</button>
+        <button class="btn btn-ghost" data-i18n="btn_close" onclick="closeModal('modal-donate')">Close</button>
       </div>
     </div>
   </div>
