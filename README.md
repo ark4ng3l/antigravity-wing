@@ -71,9 +71,19 @@ Verify environment health, test standard HTTP proxy latency, track upstream GitH
 ![System & Updates](./docs/screenshots/05-system-updates.png)
 
 ### 6. Native Persian (RTL) Mode
-Instant switch between English (LTR) and Persian (`فارسی`, RTL) from the sidebar toggle.
+Instant switch between English (`EN`), Persian (`FA`, RTL), and Russian (`RU`) from the sidebar toggle.
 
 ![Persian RTL View](./docs/screenshots/06-persian-rtl.png)
+
+### 7. Multi-Protocol Tunnels & Proxies
+Import `vless://`, `vmess://`, `trojan://`, `ss://`, `socks5://`, `http://`, WireGuard `.conf`, or OpenVPN `.ovpn`, test latency & exit IP, set a global default tunnel, or bind per-profile tunnels.
+
+![Tunnels & Proxies](./docs/screenshots/07-tunnels.png)
+
+### 8. Native Russian Interface (`RU`)
+Full Russian UI localization across dashboard controls, pools, status indicators, and modals.
+
+![Russian Interface](./docs/screenshots/08-russian.png)
 
 ---
 
@@ -87,7 +97,7 @@ Instant switch between English (LTR) and Persian (`فارسی`, RTL) from the si
 ### Option 1: Clone & Run Directly (Recommended)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/antigravity-wing.git
+git clone https://github.com/ark4ng3l/antigravity-wing.git
 cd antigravity-wing
 ```
 
@@ -105,14 +115,14 @@ chmod +x start-wing.sh
 
 **Windows (PowerShell):**
 ```powershell
-$env:WING_REPO_URL = "https://github.com/YOUR_USERNAME/antigravity-wing.git"
-irm https://raw.githubusercontent.com/YOUR_USERNAME/antigravity-wing/main/install.ps1 | iex
+$env:WING_REPO_URL = "https://github.com/ark4ng3l/antigravity-wing.git"
+irm https://raw.githubusercontent.com/ark4ng3l/antigravity-wing/main/install.ps1 | iex
 ```
 
 **macOS / Linux:**
 ```bash
-WING_REPO_URL="https://github.com/YOUR_USERNAME/antigravity-wing.git" \
-  bash -c "$(curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/antigravity-wing/main/install.sh)"
+WING_REPO_URL="https://github.com/ark4ng3l/antigravity-wing.git" \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/ark4ng3l/antigravity-wing/main/install.sh)"
 ```
 
 ---

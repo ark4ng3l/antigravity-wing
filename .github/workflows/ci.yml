@@ -28,4 +28,4 @@ jobs:
           node --check ui/app.js
           node --check ide-extension/extension.js
       - name: Verify Python bytecode compilation
-        run: python -m py_compile server.py wing.py mcp_server.py tray.py core/paths.py core/state.py core/auth.py core/quota.py core/conversations.py core/profiles.py core/router.py core/updater.py
+        run: python -m py_compile server.py wing.py mcp_server.py tray.py core/paths.py core/state.py core/auth.py core/quota.py core/conversations.py core/profiles.py core/router.py core/tunnels.py core/updater.py

@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$RepoUrl = if ($env:WING_REPO_URL) { $env:WING_REPO_URL } else { "https://github.com/YOUR_USERNAME/antigravity-wing.git" }
+$RepoUrl = if ($env:WING_REPO_URL) { $env:WING_REPO_URL } else { "https://github.com/ark4ng3l/antigravity-wing.git" }
 $InstallDir = Join-Path $env:USERPROFILE ".antigravity-wing-app"
 $BinDir = Join-Path $env:USERPROFILE ".local\bin"
 

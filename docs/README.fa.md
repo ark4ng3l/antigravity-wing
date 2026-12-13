@@ -51,6 +51,13 @@
 ### ۶. نمای کامل فارسی (RTL)
 ![Persian RTL](./screenshots/06-persian-rtl.png)
 
+### ۷. مدیریت تانل‌ها، VPN و پروکسی‌های چندپروتکل
+ایمپورت لینک‌های V2Ray/Xray (`vless://`, `vmess://`, `trojan://`, `ss://`)، فایل‌های WireGuard و OpenVPN، یا پروکسی‌های `SOCKS5`/`HTTP` همراه با تست اتصال و اتصال به پروفایل دلخواه.
+![Tunnels & Proxies](./screenshots/07-tunnels.png)
+
+### ۸. پشتیبانی کامل از رابط روسی (`RU`)
+![Russian Interface](./screenshots/08-russian.png)
+
 ---
 
 ## نصب و راه‌اندازی سریع

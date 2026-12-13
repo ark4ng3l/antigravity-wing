@@ -36,7 +36,7 @@ def _default_state() -> Dict[str, Any]:
             "view_mode": "grid",  # grid | compact
         },
         "updater": {
-            "wing_repo": "",  # e.g. "username/antigravity-wing" (auto-detected from git origin if empty)
+            "wing_repo": "ark4ng3l/antigravity-wing",  # auto-detected from git origin if changed
             "tracked_repos": [
                 "saur8bh/multigravityide-pro",
                 "lbjlaq/Antigravity-Manager",

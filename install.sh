@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${WING_REPO_URL:-https://github.com/YOUR_USERNAME/antigravity-wing.git}"
+REPO_URL="${WING_REPO_URL:-https://github.com/ark4ng3l/antigravity-wing.git}"
 INSTALL_DIR="${HOME}/.antigravity-wing-app"
 BIN_DIR="${HOME}/.local/bin"
 

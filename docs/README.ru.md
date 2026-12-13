@@ -54,6 +54,13 @@
 ### 6. Интерфейс с поддержкой RTL (`فارسی`) и переключением языков (`EN / FA / RU`)
 ![Persian RTL](./screenshots/06-persian-rtl.png)
 
+### 7. Туннели, VPN и прокси (Proxy / V2Ray / WireGuard / OpenVPN)
+Импорт ссылок `vless://`, `vmess://`, `trojan://`, `ss://`, `socks5://`, `http://`, конфигов WireGuard `.conf` и OpenVPN `.ovpn`, проверка задержки и внешнего IP, а также привязка к каждому профилю.
+![Tunnels & Proxies](./screenshots/07-tunnels.png)
+
+### 8. Русский интерфейс (`RU`)
+![Russian Interface](./screenshots/08-russian.png)
+
 ---
 
 ## Установка и запуск
