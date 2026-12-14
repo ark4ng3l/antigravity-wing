@@ -36,6 +36,7 @@ from core.conversations import (
     get_conversation_preview,
     get_usage_analytics,
     import_conversation_zip,
+    list_conversations,
     search_conversations_globally,
 )
 from core.paths import (
@@ -59,16 +60,19 @@ from core.profiles import (
     delete_template,
     export_profile_zip,
     get_completion_script,
+    get_running_processes_cached,
     get_storage_stats,
     import_profile_zip,
     install_extension_and_mcp,
     invalidate_default_email_cache,
+    invalidate_process_cache,
     launch_profile,
     list_profile_names,
     list_profiles_detailed,
     list_recent_workspaces,
     list_recovery_profiles,
     list_templates,
+    register_bg_refresh_listener,
     rename_profile,
     restore_recovery_profile,
     run_doctor,
@@ -81,6 +85,7 @@ from core.state import load_state, register_state_listener, update_state
 from core.tunnels import (
     add_tunnel,
     delete_tunnel,
+    detect_tunnel_engines,
     list_tunnels,
     set_default_tunnel,
     start_tunnel,
@@ -254,7 +259,7 @@ class _WatcherMonitor:
         )
 
     def _collect_process_signature(self) -> tuple:
-        procs = _get_running_processes_map()
+        procs = get_running_processes_cached(max_age=3.0, allow_stale=False)
         names = list_profile_names(include_default=True)
         out = []
         for name in names:
@@ -311,6 +316,7 @@ def _schedule_process_check(delay: float = 1.8) -> None:
 
     def _run() -> None:
         try:
+            invalidate_process_cache()
             _WATCHER.poll_once(check_processes=True)
         except Exception:
             pass
@@ -330,8 +336,13 @@ def _on_login_completed(sess: Dict[str, Any]) -> None:
     _EVENT_HUB.publish(["login", "profiles"], reason="login_complete", extra={"session": sess})
 
 
+def _on_bg_refresh() -> None:
+    _EVENT_HUB.publish(["profiles"], reason="bg_refresh")
+
+
 register_state_listener(_on_state_mutated)
 register_login_listener(_on_login_completed)
+register_bg_refresh_listener(_on_bg_refresh)
 
 
 def _watcher_loop(stop_event: threading.Event) -> None:
@@ -428,7 +439,7 @@ def _background_scheduler_loop(stop_event: threading.Event) -> None:
 
 
 class WingHandler(BaseHTTPRequestHandler):
-    server_version = "AntigravityWing/0.1"
+    server_version = "AntigravityWing/0.2"
 
     def log_message(self, format: str, *args: Any) -> None:
         return
@@ -588,7 +599,7 @@ class WingHandler(BaseHTTPRequestHandler):
             if path == "/api/profiles":
                 include_sizes = qs.get("sizes", ["0"])[0] == "1"
                 state = load_state()
-                profs = list_profiles_detailed(include_sizes=include_sizes, state=state)
+                profs = list_profiles_detailed(include_sizes=include_sizes, state=state, allow_stale=True)
                 return self._send_json({
                     "profiles": profs,
                     "recommendations": get_recommendations(profiles=profs, state=state),
@@ -695,9 +706,18 @@ class WingHandler(BaseHTTPRequestHandler):
         except Exception as exc:
             self._send_json({"ok": False, "error": str(exc)}, status=500)
 
+    def _reject_cross_origin(self) -> None:
+        try:
+            ln = int(self.headers.get("Content-Length") or 0)
+            if 0 < ln <= 65536:
+                self.rfile.read(ln)
+        except Exception:
+            pass
+        self._send_json({"ok": False, "error": "Forbidden cross-origin request"}, status=403)
+
     def do_POST(self) -> None:
         if not self._is_local_request():
-            return self._send_json({"ok": False, "error": "Forbidden cross-origin request"}, status=403)
+            return self._reject_cross_origin()
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
@@ -899,7 +919,7 @@ class WingHandler(BaseHTTPRequestHandler):
 
     def do_PATCH(self) -> None:
         if not self._is_local_request():
-            return self._send_json({"ok": False, "error": "Forbidden cross-origin request"}, status=403)
+            return self._reject_cross_origin()
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
@@ -941,8 +961,25 @@ class WingHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": str(exc)}, status=400)
 
 
+def _warm_startup_caches() -> None:
+    """Warm expensive process, binary, conversation, and local-version caches in the background on startup."""
+    try:
+        discover_products()
+        detect_tunnel_engines()
+        get_local_versions()
+        get_running_processes_cached(max_age=3.0, allow_stale=False)
+        list_profiles_detailed(allow_stale=False)
+        if _EVENT_HUB.has_subscribers():
+            _EVENT_HUB.publish(["profiles"], reason="startup_warm")
+        for pname in list_profile_names(include_default=True):
+            list_conversations(pname)
+    except Exception:
+        pass
+
+
 def run_server(host: str = "127.0.0.1", port: int = 20129, open_browser: bool = True) -> None:
     stop_event = threading.Event()
+    threading.Thread(target=_warm_startup_caches, daemon=True).start()
     sched = threading.Thread(target=_background_scheduler_loop, args=(stop_event,), daemon=True)
     sched.start()
     watcher = threading.Thread(target=_watcher_loop, args=(stop_event,), daemon=True)

@@ -8,15 +8,16 @@ import shlex
 import shutil
 import signal
 import subprocess
+import threading
 import time
 import urllib.parse
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from .auth import build_profile_env, check_cli_auth_status, ensure_auth_isolation, get_profile_email
-from .conversations import list_conversations
+from .conversations import count_conversations
 from .paths import (
     discover_products,
     get_base_dir,
@@ -36,12 +37,33 @@ from .quota import get_cached_quota
 from .state import load_state, update_state
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-_DEFAULT_CLI_EMAIL_CACHE: Dict[str, Any] = {"ts": 0.0, "email": ""}
+_DEFAULT_CLI_EMAIL_CACHE: Dict[str, Any] = {"ts": 0.0, "email": "", "refreshing": False}
 _DEFAULT_TOP_LEVEL_EXES = {"antigravity.exe", "antigravity", "antigravity ide.exe", "antigravity-ide", "agy.exe", "agy"}
+_PROC_LOCK = threading.Lock()
+_PROC_CACHE: Dict[str, Any] = {"ts": 0.0, "procs": [], "populated": False, "refreshing": False}
+_BG_REFRESH_LISTENERS: list[Callable[[], None]] = []
 
 
 def invalidate_default_email_cache() -> None:
-    _DEFAULT_CLI_EMAIL_CACHE.update({"ts": 0.0, "email": ""})
+    _DEFAULT_CLI_EMAIL_CACHE.update({"ts": 0.0, "email": "", "refreshing": False})
+
+
+def invalidate_process_cache() -> None:
+    with _PROC_LOCK:
+        _PROC_CACHE["ts"] = 0.0
+
+
+def register_bg_refresh_listener(cb: Callable[[], None]) -> None:
+    if cb not in _BG_REFRESH_LISTENERS:
+        _BG_REFRESH_LISTENERS.append(cb)
+
+
+def _notify_bg_refresh() -> None:
+    for cb in list(_BG_REFRESH_LISTENERS):
+        try:
+            cb()
+        except Exception:
+            pass
 
 
 def _ps_quote(val: str) -> str:
@@ -245,12 +267,46 @@ def _get_running_processes_map() -> List[Dict[str, Any]]:
         return []
 
 
+def get_running_processes_cached(max_age: float = 3.0, allow_stale: bool = False) -> List[Dict[str, Any]]:
+    now = time.monotonic()
+    with _PROC_LOCK:
+        populated = bool(_PROC_CACHE["populated"])
+        fresh = populated and (now - float(_PROC_CACHE["ts"])) < max_age
+        if fresh:
+            return list(_PROC_CACHE["procs"])
+        if allow_stale:
+            snapshot = list(_PROC_CACHE["procs"])
+            if not _PROC_CACHE["refreshing"]:
+                _PROC_CACHE["refreshing"] = True
+
+                def _bg_scan() -> None:
+                    try:
+                        procs = _get_running_processes_map()
+                        changed = False
+                        with _PROC_LOCK:
+                            changed = (procs != _PROC_CACHE["procs"]) or not _PROC_CACHE["populated"]
+                            _PROC_CACHE.update({"ts": time.monotonic(), "procs": procs, "populated": True})
+                        if changed:
+                            _notify_bg_refresh()
+                    finally:
+                        with _PROC_LOCK:
+                            _PROC_CACHE["refreshing"] = False
+
+                threading.Thread(target=_bg_scan, daemon=True).start()
+            return snapshot
+
+    procs = _get_running_processes_map()
+    with _PROC_LOCK:
+        _PROC_CACHE.update({"ts": time.monotonic(), "procs": procs, "populated": True, "refreshing": False})
+    return list(procs)
+
+
 def get_profile_process_ids(profile_name: str) -> List[int]:
     require_valid_profile_name(profile_name, allow_default=True)
     pdir = get_profile_dir(profile_name)
     is_def = is_default_profile(profile_name)
     p_norm = str(pdir).lower()
-    procs = _get_running_processes_map()
+    procs = get_running_processes_cached(max_age=0.5, allow_stale=False)
     pids = set()
 
     for pr in procs:
@@ -283,6 +339,7 @@ def terminate_profile_processes(profile_name: str) -> int:
                     os.kill(pid, signal.SIGKILL)
                 except OSError:
                     pass
+    invalidate_process_cache()
     return killed
 
 
@@ -318,11 +375,17 @@ def classify_profile_health(profile: Dict[str, Any], max_cache_age: int = 1800) 
     return "healthy"
 
 
-def list_profiles_detailed(include_sizes: bool = False, state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+def list_profiles_detailed(
+    include_sizes: bool = False,
+    state: Optional[Dict[str, Any]] = None,
+    include_processes: bool = True,
+    include_convo_count: bool = True,
+    allow_stale: bool = False,
+) -> List[Dict[str, Any]]:
     state = state if state is not None else load_state()
     meta_map = state.get("profiles_meta", {})
     max_age = int((state.get("routing_policy") or {}).get("max_cache_age_seconds", 1800))
-    procs = _get_running_processes_map()
+    procs = get_running_processes_cached(max_age=3.0, allow_stale=allow_stale) if include_processes else []
     names = list_profile_names(include_default=True)
     results: List[Dict[str, Any]] = []
 
@@ -335,8 +398,25 @@ def list_profiles_detailed(include_sizes: bool = False, state: Optional[Dict[str
             now_mono = time.monotonic()
             ttl = 120.0 if _DEFAULT_CLI_EMAIL_CACHE["email"] else 10.0
             if (now_mono - _DEFAULT_CLI_EMAIL_CACHE["ts"]) > ttl:
-                cli_stat = check_cli_auth_status(name, timeout=2)
-                _DEFAULT_CLI_EMAIL_CACHE.update({"ts": now_mono, "email": cli_stat.get("email") or ""})
+                if allow_stale:
+                    if not _DEFAULT_CLI_EMAIL_CACHE["refreshing"]:
+                        _DEFAULT_CLI_EMAIL_CACHE["refreshing"] = True
+
+                        def _bg_email() -> None:
+                            try:
+                                cli_stat = check_cli_auth_status(name, timeout=2)
+                                new_email = cli_stat.get("email") or ""
+                                prev_email = _DEFAULT_CLI_EMAIL_CACHE.get("email") or ""
+                                _DEFAULT_CLI_EMAIL_CACHE.update({"ts": time.monotonic(), "email": new_email})
+                                if new_email != prev_email:
+                                    _notify_bg_refresh()
+                            finally:
+                                _DEFAULT_CLI_EMAIL_CACHE["refreshing"] = False
+
+                        threading.Thread(target=_bg_email, daemon=True).start()
+                else:
+                    cli_stat = check_cli_auth_status(name, timeout=2)
+                    _DEFAULT_CLI_EMAIL_CACHE.update({"ts": now_mono, "email": cli_stat.get("email") or ""})
             email = _DEFAULT_CLI_EMAIL_CACHE["email"]
 
         running_surfaces: List[str] = []
@@ -363,7 +443,7 @@ def list_profiles_detailed(include_sizes: bool = False, state: Optional[Dict[str
         }
 
         quota = get_cached_quota(name, state=state)
-        convo_count = len(list_conversations(name))
+        convo_count = count_conversations(name) if include_convo_count else 0
         size_bytes = get_folder_size_bytes(pdir) if (include_sizes and not is_def) else None
 
         item = {
@@ -823,6 +903,7 @@ def launch_profile(
     else:
         subprocess.Popen([exe_path, *forward_args], env=env)
 
+    invalidate_process_cache()
     return {"ok": True, "profile": profile_name, "target": target, "binary": exe_path}
 
 

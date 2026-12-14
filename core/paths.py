@@ -6,8 +6,11 @@ import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 from typing import Dict, Optional
+
+_PRODUCTS_CACHE: Dict[str, object] = {"ts": 0.0, "key": None, "val": None}
 
 
 def get_platform() -> str:
@@ -105,10 +108,16 @@ def _first_existing(candidates: list[Path], require_exec: bool = False) -> Optio
     return None
 
 
-def discover_products() -> Dict[str, Dict[str, Optional[str]]]:
+def discover_products(use_cache: bool = True) -> Dict[str, Dict[str, Optional[str]]]:
     """Detect installed Antigravity surfaces across Windows, macOS, and Linux distros."""
     plat = get_platform()
     real_home = get_real_home()
+    cache_key = (plat, str(real_home), os.environ.get("PATH", ""), os.environ.get("LOCALAPPDATA", ""))
+    if use_cache and _PRODUCTS_CACHE["key"] == cache_key and (time.monotonic() - float(_PRODUCTS_CACHE["ts"])) < 15.0:
+        cached = _PRODUCTS_CACHE["val"]
+        if isinstance(cached, dict):
+            return {k: dict(v) for k, v in cached.items()}
+
     app_path: Optional[Path] = None
     ide_path: Optional[Path] = None
     cli_path: Optional[Path] = None
@@ -199,7 +208,7 @@ def discover_products() -> Dict[str, Dict[str, Optional[str]]]:
             Path("/home/linuxbrew/.linuxbrew/bin/agy"),
         ], require_exec=True) or (Path(w) if (w := shutil.which("agy")) else None)
 
-    return {
+    res = {
         "app": {
             "id": "app",
             "label": "Antigravity App",
@@ -219,6 +228,8 @@ def discover_products() -> Dict[str, Dict[str, Optional[str]]]:
             "path": str(cli_path) if cli_path else None,
         },
     }
+    _PRODUCTS_CACHE.update({"ts": time.monotonic(), "key": cache_key, "val": res})
+    return {k: dict(v) for k, v in res.items()}
 
 
 def _config_root_for_home(home_dir: Path) -> Path:

@@ -4,7 +4,7 @@
 
 **مدیریت یکپارچه پروفایل‌ها، کواتا، روتر هوشمند اکانت‌ها و چت‌ها برای تمام محصولات Google Antigravity**
 
-[![Version](https://img.shields.io/badge/version-0.1-fafafa?style=flat-square&labelColor=18181d)](../VERSION)
+[![Version](https://img.shields.io/badge/version-0.2-fafafa?style=flat-square&labelColor=18181d)](../VERSION)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181d)](../LICENSE)
 
 [English README](../README.md) • [راهنمای فارسی](./README.fa.md) • [Русский](./README.ru.md)

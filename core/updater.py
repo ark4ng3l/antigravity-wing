@@ -7,6 +7,7 @@ import os
 import plistlib
 import re
 import subprocess
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -20,13 +21,14 @@ from .state import load_state, update_state, utc_now_iso
 ROOT_DIR = Path(__file__).resolve().parent.parent
 CACHE_TTL_SECONDS = 900  # 15 minutes to respect unauthenticated GitHub API rate limits
 _CLI_VER_CACHE: Dict[str, Any] = {"path": None, "version": None}
+_LOCAL_VER_CACHE: Dict[str, Any] = {"ts": 0.0, "key": None, "val": None}
 
 
 def get_wing_version() -> str:
     vf = ROOT_DIR / "VERSION"
     if vf.exists():
-        return vf.read_text(encoding="utf-8").strip() or "0.1"
-    return "0.1"
+        return vf.read_text(encoding="utf-8").strip() or "0.2"
+    return "0.2"
 
 
 # Alias for backward compatibility
@@ -89,7 +91,12 @@ def is_newer_version(remote_tag: str, local_version: str) -> bool:
     return _parse_semver(remote_tag) > _parse_semver(local_version)
 
 
-def get_local_versions() -> Dict[str, Any]:
+def get_local_versions(use_cache: bool = True) -> Dict[str, Any]:
+    cache_key = (str(ROOT_DIR), str(get_real_home()), get_platform())
+    if use_cache and _LOCAL_VER_CACHE["key"] == cache_key and (time.monotonic() - float(_LOCAL_VER_CACHE["ts"])) < 30.0:
+        cached = _LOCAL_VER_CACHE["val"]
+        if isinstance(cached, dict):
+            return {**cached, "git": dict(cached.get("git") or {})}
     products = discover_products()
     agy_version = None
     ver_file = get_real_home() / ".gemini" / "bin" / "agy.version.json"
@@ -149,17 +156,19 @@ def get_local_versions() -> Dict[str, Any]:
                 except Exception:
                     pass
 
-    return {
+    res = {
         "wing_version": get_wing_version(),
         "git": _detect_git_info(),
         "agy_cli_version": agy_version,
         "antigravity_app_version": app_version,
     }
+    _LOCAL_VER_CACHE.update({"ts": time.monotonic(), "key": cache_key, "val": res})
+    return {**res, "git": dict(res["git"])}
 
 
 def _gh_get_json(url: str, timeout: int = 8) -> Tuple[int, Any]:
     headers = {
-        "User-Agent": "AntigravityWing/0.1",
+        "User-Agent": "AntigravityWing/0.2",
         "Accept": "application/vnd.github+json",
     }
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
@@ -310,4 +319,6 @@ def apply_git_update() -> Dict[str, Any]:
     if git_info["dirty"]:
         return {"ok": False, "error": "Local working tree has uncommitted changes; commit or stash before pulling."}
     rc, out = _run_git(["pull", "--ff-only"], timeout=30)
+    if rc == 0:
+        _LOCAL_VER_CACHE["ts"] = 0.0
     return {"ok": rc == 0, "output": out, "local_version": get_wing_version()}

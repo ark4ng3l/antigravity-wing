@@ -6,7 +6,7 @@
 
 Manage **Antigravity App**, **Antigravity IDE**, and **`agy` CLI** from one clean dark-mode Control Center — with zero external Python dependencies.
 
-[![Version](https://img.shields.io/badge/version-0.1-fafafa?style=flat-square&labelColor=18181d)](./VERSION)
+[![Version](https://img.shields.io/badge/version-0.2-fafafa?style=flat-square&labelColor=18181d)](./VERSION)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3b82f6?style=flat-square&labelColor=18181d)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-10b981?style=flat-square&labelColor=18181d)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181d)](./LICENSE)

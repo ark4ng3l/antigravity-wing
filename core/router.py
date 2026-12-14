@@ -148,7 +148,12 @@ def pick_next_profile(
     state = load_state()
     policy = state.get("routing_policy") or {}
     chosen_strategy = strategy or fallback_strategy or state.get("strategy", "best-quota")
-    profiles = list_profiles_detailed(include_sizes=False, state=state)
+    profiles = list_profiles_detailed(
+        include_sizes=False,
+        state=state,
+        include_processes=False,
+        include_convo_count=False,
+    )
 
     if workspace and strategy is None:
         bound = _resolve_workspace_binding(workspace, state.get("workspace_bindings") or {}, profiles)
@@ -326,14 +331,14 @@ def check_network_preflight(proxy_url: Optional[str] = None, timeout: float = 4.
         handlers.append(urllib.request.ProxyHandler({"http": clean_proxy, "https": clean_proxy}))
     opener = urllib.request.build_opener(*handlers)
     try:
-        req = urllib.request.Request("https://ipapi.co/json/", headers={"User-Agent": "AntigravityWing/0.1"})
+        req = urllib.request.Request("https://ipapi.co/json/", headers={"User-Agent": "AntigravityWing/0.2"})
         with opener.open(req, timeout=timeout) as resp:
             info = json.loads(resp.read().decode("utf-8"))
             public_ip = info.get("ip")
             country = info.get("country_name") or info.get("country")
     except Exception:
         try:
-            req = urllib.request.Request("https://api.ipify.org?format=json", headers={"User-Agent": "AntigravityWing/0.1"})
+            req = urllib.request.Request("https://api.ipify.org?format=json", headers={"User-Agent": "AntigravityWing/0.2"})
             with opener.open(req, timeout=timeout) as resp:
                 public_ip = json.loads(resp.read().decode("utf-8")).get("ip")
         except Exception:

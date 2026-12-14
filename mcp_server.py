@@ -162,7 +162,8 @@ TOOLS = [
 
 def _handle_tool(name: str, args: Dict[str, Any]) -> Any:
     if name == "list_profiles_and_quotas":
-        return {"products": discover_products(), "recommendations": get_recommendations(), "profiles": list_profiles_detailed()}
+        profs = list_profiles_detailed()
+        return {"products": discover_products(), "recommendations": get_recommendations(profiles=profs), "profiles": profs}
     if name == "refresh_profile_quotas":
         names = list_profile_names(include_default=True)
         return refresh_due_quotas(names) if args.get("due_only", True) else refresh_all_quotas(names)
@@ -238,7 +239,7 @@ def main() -> None:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "antigravity-wing", "version": "0.1"},
+                    "serverInfo": {"name": "antigravity-wing", "version": "0.2"},
                 },
             })
         elif method == "notifications/initialized":

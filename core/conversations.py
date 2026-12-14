@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sqlite3
+import threading
 import uuid
 import zipfile
 from collections import Counter
@@ -16,6 +17,8 @@ from typing import Any, Dict, List, Optional
 from .paths import get_handoffs_dir, get_profile_dir, require_valid_profile_name
 
 GEMINI_SUBDIRS = ("antigravity", "antigravity-ide", "antigravity-cli", ".antigravity-ide")
+_CONVO_CACHE_LOCK = threading.Lock()
+_CONVO_CACHE: Dict[tuple, Dict[str, Any]] = {}
 
 
 def format_size(size_bytes: int) -> str:
@@ -82,6 +85,29 @@ def _find_transcript_file(brain_path: Path) -> Optional[Path]:
     return None
 
 
+def count_conversations(profile_name: str) -> int:
+    """Fast conversation count using filename scan only (no SQLite or brain reads)."""
+    require_valid_profile_name(profile_name, allow_default=True)
+    pdir = get_profile_dir(profile_name)
+    seen_ids = set()
+    for sub in GEMINI_SUBDIRS:
+        conv_dir = pdir / ".gemini" / sub / "conversations"
+        if not conv_dir.exists():
+            continue
+        try:
+            with os.scandir(conv_dir) as it:
+                for entry in it:
+                    low = entry.name.lower()
+                    if not (low.endswith(".db") or low.endswith(".pb")):
+                        continue
+                    if not entry.is_file():
+                        continue
+                    seen_ids.add(entry.name.rsplit(".", 1)[0])
+        except OSError:
+            continue
+    return len(seen_ids)
+
+
 def list_conversations(profile_name: str) -> List[Dict[str, Any]]:
     """Scan conversations across antigravity, antigravity-ide, and antigravity-cli."""
     require_valid_profile_name(profile_name, allow_default=True)
@@ -96,46 +122,91 @@ def list_conversations(profile_name: str) -> List[Dict[str, Any]]:
         if not conv_dir.exists():
             continue
 
-        for entry in conv_dir.iterdir():
-            if not entry.is_file():
+        try:
+            entries = list(os.scandir(conv_dir))
+        except OSError:
+            continue
+
+        for dentry in entries:
+            low = dentry.name.lower()
+            if not (low.endswith(".db") or low.endswith(".pb")):
                 continue
-            if entry.suffix.lower() not in (".db", ".pb"):
+            try:
+                if not dentry.is_file():
+                    continue
+                st = dentry.stat()
+            except OSError:
                 continue
-            if entry.name.endswith(("-wal", "-shm")):
-                continue
-            cid = entry.stem
+
+            cid = dentry.name.rsplit(".", 1)[0]
             if cid in seen_ids:
                 continue
             seen_ids.add(cid)
 
+            entry = Path(dentry.path)
+            c_brain = brain_dir / cid
+            brain_exists = False
+            brain_mtime_ns = 0
+            tf_size = 0
+            tf_mtime_ns = 0
             try:
-                st = entry.stat()
+                b_st = c_brain.stat()
+                brain_exists = True
+                brain_mtime_ns = b_st.st_mtime_ns
+                for tf_cand in (
+                    c_brain / ".system_generated" / "logs" / "transcript.jsonl",
+                    c_brain / "transcript.jsonl",
+                ):
+                    try:
+                        tfs = tf_cand.stat()
+                        tf_size = tfs.st_size
+                        tf_mtime_ns = tfs.st_mtime_ns
+                        break
+                    except OSError:
+                        continue
             except OSError:
+                pass
+
+            cache_key = (dentry.path, profile_name, st.st_mtime_ns, st.st_size, brain_mtime_ns, tf_mtime_ns, tf_size)
+            with _CONVO_CACHE_LOCK:
+                cached = _CONVO_CACHE.get(cache_key)
+            if cached is not None:
+                results.append({**cached, "artifacts": list(cached["artifacts"])})
                 continue
 
-            c_brain = brain_dir / cid
             artifacts = []
-            if c_brain.exists():
+            title = None
+            if brain_exists:
                 for af in ("task.md", "implementation_plan.md", "walkthrough.md"):
-                    if (c_brain / af).exists():
+                    af_path = c_brain / af
+                    if af_path.exists():
                         artifacts.append(af)
-                if _find_transcript_file(c_brain):
+                        if title is None:
+                            try:
+                                for line in af_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                                    s = line.strip()
+                                    if s.startswith("# "):
+                                        title = s[2:].strip()[:80]
+                                        break
+                            except OSError:
+                                pass
+                if tf_mtime_ns:
                     artifacts.append("transcript")
 
-            title = _extract_title_from_brain(c_brain)
             workspace = None
-            if entry.suffix.lower() == ".db":
+            ext = "." + dentry.name.rsplit(".", 1)[1].lower()
+            if ext == ".db":
                 db_title, db_ws = _extract_summary_from_db(entry)
                 title = title or db_title
                 workspace = db_ws
 
-            results.append({
+            rec = {
                 "id": cid,
                 "profile": profile_name,
                 "surface": sub,
-                "ext": entry.suffix.lower(),
+                "ext": ext,
                 "file_path": str(entry),
-                "brain_dir": str(c_brain) if c_brain.exists() else None,
+                "brain_dir": str(c_brain) if brain_exists else None,
                 "artifacts": artifacts,
                 "title": title or f"Conversation {cid[:8]}",
                 "workspace": workspace,
@@ -143,7 +214,13 @@ def list_conversations(profile_name: str) -> List[Dict[str, Any]]:
                 "mtime_ts": st.st_mtime,
                 "size_bytes": st.st_size,
                 "size_formatted": format_size(st.st_size),
-            })
+                "transcript_bytes": tf_size,
+            }
+            with _CONVO_CACHE_LOCK:
+                if len(_CONVO_CACHE) > 4000:
+                    _CONVO_CACHE.clear()
+                _CONVO_CACHE[cache_key] = rec
+            results.append({**rec, "artifacts": list(artifacts)})
 
     results.sort(key=lambda x: x["mtime_ts"], reverse=True)
     return results
@@ -468,15 +545,8 @@ def get_usage_analytics(profile_names: List[str]) -> Dict[str, Any]:
             day = c["mtime"][:10]
             daily_counts[day] += 1
 
-            # Rough token estimate from transcript file size (~4 chars per token)
-            est_tok = c["size_bytes"] // 4
-            if c["brain_dir"]:
-                tf = _find_transcript_file(Path(c["brain_dir"]))
-                if tf:
-                    try:
-                        est_tok += tf.stat().st_size // 4
-                    except OSError:
-                        pass
+            # Rough token estimate from conversation + transcript file size (~4 chars per token)
+            est_tok = (c["size_bytes"] + int(c.get("transcript_bytes") or 0)) // 4
             p_tokens += est_tok
             total_est_tokens += est_tok
 

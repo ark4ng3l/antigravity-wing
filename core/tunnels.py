@@ -35,6 +35,7 @@ from .state import load_state, update_state
 _ACTIVE_BRIDGES: Dict[str, Dict[str, Any]] = {}
 _ACTIVE_PROCS: Dict[str, Dict[str, Any]] = {}
 _RUNTIME_LOCK = threading.RLock()
+_ENGINES_CACHE: Dict[str, Any] = {"ts": 0.0, "key": None, "val": None}
 
 
 def _tunnels_dir() -> Path:
@@ -53,11 +54,16 @@ def _find_free_port() -> int:
         return int(s.getsockname()[1])
 
 
-def detect_tunnel_engines() -> Dict[str, Dict[str, Any]]:
+def detect_tunnel_engines(use_cache: bool = True) -> Dict[str, Dict[str, Any]]:
     """Detect user-installed tunnel binaries across Windows, macOS, and Linux."""
     real_home = get_real_home()
     wing_bin = get_wing_data_dir() / "bin"
     plat = get_platform()
+    cache_key = (plat, str(real_home), str(wing_bin), os.environ.get("PATH", ""))
+    if use_cache and _ENGINES_CACHE["key"] == cache_key and (time.monotonic() - float(_ENGINES_CACHE["ts"])) < 15.0:
+        cached = _ENGINES_CACHE["val"]
+        if isinstance(cached, dict):
+            return {k: dict(v) for k, v in cached.items()}
     ext = ".exe" if plat == "windows" else ""
 
     def _find(names: List[str], extra_paths: List[Path]) -> Optional[str]:
@@ -87,13 +93,15 @@ def detect_tunnel_engines() -> Dict[str, Dict[str, Any]]:
         [Path(r"C:\Program Files\OpenVPN\bin\openvpn.exe")] if plat == "windows" else [],
     )
 
-    return {
+    res = {
         "python_bridge": {"installed": True, "path": "built-in (HTTP / SOCKS5->HTTP)"},
         "sing_box": {"installed": bool(sing_box), "path": sing_box},
         "xray": {"installed": bool(xray), "path": xray},
         "wireguard": {"installed": bool(wg), "path": wg},
         "openvpn": {"installed": bool(ovpn), "path": ovpn},
     }
+    _ENGINES_CACHE.update({"ts": time.monotonic(), "key": cache_key, "val": res})
+    return {k: dict(v) for k, v in res.items()}
 
 
 # ---------------------------------------------------------------------------

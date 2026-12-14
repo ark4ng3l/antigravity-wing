@@ -173,12 +173,12 @@ class AntigravityWingTests(unittest.TestCase):
             httpd.server_close()
 
     def test_github_version_checker_and_cache(self):
-        self.assertTrue(updater.is_newer_version("v0.2.0", "0.1"))
-        self.assertFalse(updater.is_newer_version("v0.1.0", "0.1"))
+        self.assertTrue(updater.is_newer_version("v0.3.0", "0.2"))
+        self.assertFalse(updater.is_newer_version("v0.2.0", "0.2"))
 
         def fake_gh(url, timeout=8):
             if url.endswith("/releases/latest"):
-                return 200, {"tag_name": "v0.2.0", "html_url": "https://github.com/test/repo/releases/tag/v0.2.0", "published_at": "2026-12-10T00:00:00Z"}
+                return 200, {"tag_name": "v0.3.0", "html_url": "https://github.com/test/repo/releases/tag/v0.3.0", "published_at": "2026-12-10T00:00:00Z"}
             if "/commits?" in url:
                 return 200, [{"sha": "abcdef1234567", "commit": {"committer": {"date": "2026-12-10T00:00:00Z"}, "message": "feat: update"}}]
             return 200, {"default_branch": "main", "stargazers_count": 42, "html_url": "https://github.com/test/repo"}
@@ -189,17 +189,17 @@ class AntigravityWingTests(unittest.TestCase):
         with mock.patch.object(updater, "_gh_get_json", side_effect=fake_gh) as m_gh:
             res1 = updater.check_all_versions(force=True)
             self.assertTrue(res1["update_available"])
-            self.assertEqual(res1["wing_remote"]["latest_release"], "v0.2.0")
+            self.assertEqual(res1["wing_remote"]["latest_release"], "v0.3.0")
             calls_first = m_gh.call_count
             res2 = updater.check_all_versions(force=False)
             self.assertEqual(m_gh.call_count, calls_first)
             self.assertTrue(res2["update_available"])
 
-        loc = updater.get_local_versions()
-        self.assertEqual(loc["wing_version"], "0.1")
+        loc = updater.get_local_versions(use_cache=False)
+        self.assertEqual(loc["wing_version"], "0.2")
 
         res_cached = updater.check_all_versions(cache_only=True)
-        self.assertEqual(res_cached["wing_remote"]["latest_release"], "v0.2.0")
+        self.assertEqual(res_cached["wing_remote"]["latest_release"], "v0.3.0")
 
         inst = profiles.install_extension_and_mcp(install_ext=True, register_mcp=True)
         self.assertTrue(any(p.endswith(os.path.join(".gemini", "config", "mcp_config.json")) for p in inst["registered_mcp_configs"]))
@@ -636,18 +636,29 @@ class AntigravityWingTests(unittest.TestCase):
         finally:
             tunnels.stop_tunnel("drain-test")
 
-        # 4. Workspace binding matches regardless of casing / trailing slash when strategy=None
+        # 4. Workspace binding matches regardless of trailing slash (and casing on Windows) when strategy=None
         profiles.create_profile("bound-prof")
         profiles.create_profile("other-prof")
         ws_path = str(Path(self.tmp.name) / "MyRepo")
         state.update_state(lambda s: s.__setitem__("workspace_bindings", {ws_path: "bound-prof"}))
+        ws_probe = (ws_path.lower() if os.name == "nt" else ws_path) + os.sep
         picked = router.pick_next_profile(
             strategy=None,
-            workspace=ws_path.lower() + os.sep,
+            workspace=ws_probe,
             fallback_strategy="best-quota",
         )
         self.assertEqual(picked["profile"], "bound-prof")
         self.assertEqual(picked["reason"], "workspace-binding")
+
+        # 4b. count_conversations & fast allow_stale profile listing avoid blocking on DB/process scans
+        c_dir = self.base / "bound-prof" / ".gemini" / "antigravity" / "conversations"
+        c_dir.mkdir(parents=True, exist_ok=True)
+        (c_dir / "aaaa1111-1111-1111-1111-111111111111.pb").write_bytes(b"pb")
+        (c_dir / "aaaa1111-1111-1111-1111-111111111111.db-wal").write_bytes(b"wal")
+        self.assertEqual(conversations.count_conversations("bound-prof"), 1)
+        fast_profs = profiles.list_profiles_detailed(allow_stale=True)
+        bp = next(p for p in fast_profs if p["name"] == "bound-prof")
+        self.assertEqual(bp["convo_count"], 1)
 
         # 5. check_network_preflight routes endpoint checks through HTTP proxy when provided
         seen_connects = []

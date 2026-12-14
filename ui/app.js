@@ -473,6 +473,7 @@ const SVG = {
   more: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
 };
 
+const UI_CACHE_KEY = 'wing_profiles_cache_v1';
 let stateCache = { profiles: [], products: {}, recommendations: {}, ui_prefs: { language: 'en', view_mode: 'grid' } };
 let convosCache = [];
 let activeLoginSessionId = null;
@@ -906,6 +907,43 @@ function renderProfiles() {
   fillSelect('copy-convo-dest');
 }
 
+function applyProfilesData(data) {
+  stateCache = data;
+  const stratEl = document.getElementById('strategy-select');
+  if (stratEl && document.activeElement !== stratEl) {
+    stratEl.value = data.strategy || 'best-quota';
+  }
+  const tgtEl = document.getElementById('target-select');
+  if (tgtEl && document.activeElement !== tgtEl) {
+    tgtEl.value = data.default_target || 'auto';
+  }
+  const nextLang = data.ui_prefs?.language || 'en';
+  if (nextLang !== currentLang) {
+    applyLanguage(nextLang, { skipTabReload: true, skipRender: true });
+  }
+  renderSurfaces(data.products);
+  renderRecommendations(data.recommendations);
+  renderProfiles();
+}
+
+function hydrateCachedProfiles() {
+  try {
+    const raw = localStorage.getItem(UI_CACHE_KEY);
+    if (raw) {
+      const cached = JSON.parse(raw);
+      if (cached && Array.isArray(cached.profiles) && cached.profiles.length > 0) {
+        applyProfilesData(cached);
+        return true;
+      }
+    }
+  } catch {}
+  const cont = document.getElementById('profiles-container');
+  if (cont && !cont.innerHTML.trim()) {
+    cont.innerHTML = '<div class="subtitle" style="padding:12px 4px;">Loading accounts...</div>';
+  }
+  return false;
+}
+
 async function loadProfiles() {
   if (profilesFetchPromise) {
     profilesFetchDirty = true;
@@ -917,22 +955,20 @@ async function loadProfiles() {
         profilesFetchDirty = false;
         const data = await api('/api/profiles');
         lastSyncAt = Date.now();
-        stateCache = data;
-        const stratEl = document.getElementById('strategy-select');
-        if (stratEl && document.activeElement !== stratEl) {
-          stratEl.value = data.strategy || 'best-quota';
-        }
-        const tgtEl = document.getElementById('target-select');
-        if (tgtEl && document.activeElement !== tgtEl) {
-          tgtEl.value = data.default_target || 'auto';
-        }
-        const nextLang = data.ui_prefs?.language || 'en';
-        if (nextLang !== currentLang) {
-          applyLanguage(nextLang, { skipTabReload: true, skipRender: true });
-        }
-        renderSurfaces(data.products);
-        renderRecommendations(data.recommendations);
-        renderProfiles();
+        applyProfilesData(data);
+        try {
+          localStorage.setItem(UI_CACHE_KEY, JSON.stringify({
+            profiles: data.profiles,
+            recommendations: data.recommendations,
+            strategy: data.strategy,
+            default_target: data.default_target,
+            last_active_profile: data.last_active_profile,
+            ui_prefs: data.ui_prefs,
+            products: data.products,
+            default_tunnel_id: data.default_tunnel_id,
+            tunnels: data.tunnels,
+          }));
+        } catch {}
       } while (profilesFetchDirty);
     } catch (e) {
       toast(e.message, true);
@@ -1128,9 +1164,9 @@ async function loadLocalVersionBadge() {
   try {
     const data = await api('/api/version-check?local_only=1');
     const loc = data.local || {};
-    document.getElementById('sidebar-version').textContent = `v${loc.wing_version || '0.1'}`;
+    document.getElementById('sidebar-version').textContent = `v${loc.wing_version || '0.2'}`;
     document.getElementById('local-versions-bar').innerHTML = `
-      <span>Antigravity Wing: <strong>v${escHtml(loc.wing_version || '0.1')}</strong></span>
+      <span>Antigravity Wing: <strong>v${escHtml(loc.wing_version || '0.2')}</strong></span>
       <span>agy CLI: <strong>${escHtml(loc.agy_cli_version || '-')}</strong></span>
       <span>App: <strong>${escHtml(loc.antigravity_app_version || '-')}</strong></span>
       <span>Git: <strong>${loc.git?.is_git ? escHtml((loc.git.branch || '') + ' @ ' + (loc.git.commit || '')) : 'Local'}</strong></span>
@@ -1144,14 +1180,14 @@ function renderGitHubVersions(data) {
   const badge = document.getElementById('sidebar-version');
   badge.textContent = data.update_available
     ? `v${loc.wing_version} · Update`
-    : `v${loc.wing_version || '0.1'}`;
+    : `v${loc.wing_version || '0.2'}`;
 
   const pullBtn = document.getElementById('btn-git-pull');
   if (loc.git?.is_git && data.wing_repo) pullBtn.classList.remove('hidden');
   else pullBtn.classList.add('hidden');
 
   document.getElementById('local-versions-bar').innerHTML = `
-    <span>Antigravity Wing: <strong>v${escHtml(loc.wing_version || '0.1')}</strong></span>
+    <span>Antigravity Wing: <strong>v${escHtml(loc.wing_version || '0.2')}</strong></span>
     <span>agy CLI: <strong>${escHtml(loc.agy_cli_version || '-')}</strong></span>
     <span>App: <strong>${escHtml(loc.antigravity_app_version || '-')}</strong></span>
     ${data.wing_remote ? `<span>Remote: <strong>${escHtml(data.wing_remote.latest_release || data.wing_remote.latest_commit || '-')}</strong> ${data.update_available ? '<span class="tag running">Update Available</span>' : '<span class="tag">Up to date</span>'}</span>` : ''}
@@ -2304,8 +2340,10 @@ setInterval(() => {
   }
 }, 30000);
 
-loadProfiles();
-loadRecentWorkspaces();
-loadHealth();
-loadLocalVersionBadge();
+hydrateCachedProfiles();
 initLiveSync();
+loadProfiles().finally(() => {
+  loadRecentWorkspaces();
+  loadHealth();
+  loadLocalVersionBadge();
+});
