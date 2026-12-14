@@ -27,8 +27,8 @@ _LOCAL_VER_CACHE: Dict[str, Any] = {"ts": 0.0, "key": None, "val": None}
 def get_wing_version() -> str:
     vf = ROOT_DIR / "VERSION"
     if vf.exists():
-        return vf.read_text(encoding="utf-8").strip() or "0.2"
-    return "0.2"
+        return vf.read_text(encoding="utf-8").strip() or "0.2.1"
+    return "0.2.1"
 
 
 # Alias for backward compatibility
@@ -168,7 +168,7 @@ def get_local_versions(use_cache: bool = True) -> Dict[str, Any]:
 
 def _gh_get_json(url: str, timeout: int = 8) -> Tuple[int, Any]:
     headers = {
-        "User-Agent": "AntigravityWing/0.2",
+        "User-Agent": "AntigravityWing/0.2.1",
         "Accept": "application/vnd.github+json",
     }
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")

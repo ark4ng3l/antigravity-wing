@@ -152,6 +152,10 @@ const I18N = {
     lbl_fork_uuid: 'Fork with new UUID',
     btn_copy_now: 'Copy Now',
     mod_recovery: 'Deleted Accounts Recovery',
+    safety_title: 'Account Safety Notice',
+    safety_banner_text: 'Local isolation keeps auth tokens separate, not invisible. Assign dedicated proxies/tunnels per account, keep quota polling at 15+ min, and follow Google Terms of Service.',
+    btn_dismiss: 'Dismiss',
+    login_safety_note: 'Verify the active profile proxy/tunnel before signing in, avoid rapid repeated logins on the same IP, and keep per-account sessions separated.',
   },
   fa: {
     brand_title: 'آنتی‌گراویتی وینگ',
@@ -306,6 +310,10 @@ const I18N = {
     lbl_fork_uuid: 'فورک با شناسه جدید (UUID)',
     btn_copy_now: 'کپی کن',
     mod_recovery: 'بازیابی اکانت‌های حذف‌شده',
+    safety_title: 'هشدار ایمنی اکانت‌ها',
+    safety_banner_text: 'جداسازی محلی فقط فایل‌ها و توکن‌ها را جدا می‌کند و تضمینی در برابر بن شدن نیست. برای هر اکانت پروکسی/تانل جدا تنظیم کنید، بازه رفرش خودکار را ۱۵+ دقیقه بگذارید و از قوانین گوگل تخطی نکنید.',
+    btn_dismiss: 'متوجه شدم',
+    login_safety_note: 'قبل از ورود، پروکسی/تانل فعال این پروفایل را بررسی کنید، از لاگین‌های پشت‌سرهم روی یک IP پرهیز کنید و سشن هر اکانت را جدا نگه دارید.',
   },
   ru: {
     brand_title: 'Antigravity Wing',
@@ -460,6 +468,10 @@ const I18N = {
     lbl_fork_uuid: 'Создать новый UUID',
     btn_copy_now: 'Копировать',
     mod_recovery: 'Восстановление удалённых аккаунтов',
+    safety_title: 'Предупреждение о безопасности',
+    safety_banner_text: 'Локальная изоляция разделяет токены, но не гарантирует защиту от блокировки. Используйте отдельные прокси/туннели для аккаунтов, опрос квоты не чаще 15+ мин и соблюдайте правила Google.',
+    btn_dismiss: 'Скрыть',
+    login_safety_note: 'Перед входом проверьте активный прокси/туннель профиля, избегайте частых повторных входов с одного IP и разделяйте сессии.',
   },
 };
 
@@ -474,6 +486,7 @@ const SVG = {
 };
 
 const UI_CACHE_KEY = 'wing_profiles_cache_v1';
+const SAFETY_DISMISS_KEY = 'wing_safety_banner_dismissed_v1';
 let stateCache = { profiles: [], products: {}, recommendations: {}, ui_prefs: { language: 'en', view_mode: 'grid' } };
 let convosCache = [];
 let activeLoginSessionId = null;
@@ -681,6 +694,7 @@ function applyLanguage(lang, { skipTabReload = false, skipRender = false } = {})
     renderProfiles();
     renderHealthStatus();
   }
+  updatePolicySafetyNotice();
   if (!skipTabReload) {
     if (document.getElementById('tab-tunnels')?.classList.contains('active')) loadTunnels();
     if (document.getElementById('tab-convos')?.classList.contains('active')) loadConvos();
@@ -1099,10 +1113,11 @@ async function loadRoutingAndHistory() {
       document.getElementById('pol-threshold').value = pol.threshold_percent ?? 5;
       document.getElementById('pol-pool-mode').value = pol.pool_mode || 'any';
       document.getElementById('pol-cache-age').value = pol.max_cache_age_seconds ?? 1800;
-      document.getElementById('pol-auto-refresh').value = pol.auto_refresh_minutes ?? 10;
+      document.getElementById('pol-auto-refresh').value = pol.auto_refresh_minutes ?? 15;
       document.getElementById('pol-close-source').checked = Boolean(pol.close_source_on_switch);
       document.getElementById('pol-notify-low').checked = pol.notify_low_quota !== false;
     }
+    updatePolicySafetyNotice();
 
     const lang = stateCache.ui_prefs?.language || 'en';
     const bindings = st.workspace_bindings || {};
@@ -1164,9 +1179,9 @@ async function loadLocalVersionBadge() {
   try {
     const data = await api('/api/version-check?local_only=1');
     const loc = data.local || {};
-    document.getElementById('sidebar-version').textContent = `v${loc.wing_version || '0.2'}`;
+    document.getElementById('sidebar-version').textContent = `v${loc.wing_version || '0.2.1'}`;
     document.getElementById('local-versions-bar').innerHTML = `
-      <span>Antigravity Wing: <strong>v${escHtml(loc.wing_version || '0.2')}</strong></span>
+      <span>Antigravity Wing: <strong>v${escHtml(loc.wing_version || '0.2.1')}</strong></span>
       <span>agy CLI: <strong>${escHtml(loc.agy_cli_version || '-')}</strong></span>
       <span>App: <strong>${escHtml(loc.antigravity_app_version || '-')}</strong></span>
       <span>Git: <strong>${loc.git?.is_git ? escHtml((loc.git.branch || '') + ' @ ' + (loc.git.commit || '')) : 'Local'}</strong></span>
@@ -1180,14 +1195,14 @@ function renderGitHubVersions(data) {
   const badge = document.getElementById('sidebar-version');
   badge.textContent = data.update_available
     ? `v${loc.wing_version} · Update`
-    : `v${loc.wing_version || '0.2'}`;
+    : `v${loc.wing_version || '0.2.1'}`;
 
   const pullBtn = document.getElementById('btn-git-pull');
   if (loc.git?.is_git && data.wing_repo) pullBtn.classList.remove('hidden');
   else pullBtn.classList.add('hidden');
 
   document.getElementById('local-versions-bar').innerHTML = `
-    <span>Antigravity Wing: <strong>v${escHtml(loc.wing_version || '0.2')}</strong></span>
+    <span>Antigravity Wing: <strong>v${escHtml(loc.wing_version || '0.2.1')}</strong></span>
     <span>agy CLI: <strong>${escHtml(loc.agy_cli_version || '-')}</strong></span>
     <span>App: <strong>${escHtml(loc.antigravity_app_version || '-')}</strong></span>
     ${data.wing_remote ? `<span>Remote: <strong>${escHtml(data.wing_remote.latest_release || data.wing_remote.latest_commit || '-')}</strong> ${data.update_available ? '<span class="tag running">Update Available</span>' : '<span class="tag">Up to date</span>'}</span>` : ''}
@@ -1864,11 +1879,35 @@ document.getElementById('btn-confirm-copy-convo').addEventListener('click', asyn
 
 document.getElementById('btn-reload-analytics').addEventListener('click', loadAnalytics);
 
+function updatePolicySafetyNotice() {
+  const box = document.getElementById('policy-safety-warning');
+  const txt = document.getElementById('policy-safety-text');
+  if (!box || !txt) return;
+  const lang = stateCache.ui_prefs?.language || currentLang || 'en';
+  const cacheAge = Number(document.getElementById('pol-cache-age')?.value || 1800);
+  const refreshMin = Number(document.getElementById('pol-auto-refresh')?.value || 15);
+  const risky = (refreshMin > 0 && refreshMin < 5) || (cacheAge > 0 && cacheAge < 300);
+  box.classList.toggle('is-risk', risky);
+  if (risky) {
+    txt.textContent = pickLang(lang, {
+      en: 'Warning: Aggressive quota polling (<5 min or <300s cache age) generates frequent API traffic and increases rate-limit / account-flagging risk. 15+ min and 1800s cache age are recommended.',
+      fa: 'هشدار: بازه رفرش کوتاه‌تر از ۵ دقیقه یا کش کمتر از ۳۰۰ ثانیه درخواست‌های مکرر می‌فرستد و ریسک محدودیت یا فلگ شدن اکانت را بالا می‌برد. مقدار ۱۵+ دقیقه و کش ۱۸۰۰ ثانیه توصیه می‌شود.',
+      ru: 'Внимание: слишком частый опрос квот (<5 мин или кэш <300с) повышает нагрузку и риск ограничений или блокировки. Рекомендуется 15+ мин и кэш 1800с.',
+    });
+  } else {
+    txt.textContent = pickLang(lang, {
+      en: 'Safety tip: Keep auto-refresh at 15+ min, assign dedicated per-profile proxies/tunnels for multiple accounts, and enable "Close previous window on switch" to avoid overlapping concurrent sessions.',
+      fa: 'توصیه ایمنی: بازه رفرش را روی ۱۵+ دقیقه نگه دارید، برای اکانت‌های مختلف پروکسی/تانل جدا بگذارید و برای جلوگیری از هم‌زمانی سشن‌ها گزینه «بستن پنجره قبلی هنگام سوییچ» را فعال کنید.',
+      ru: 'Совет по безопасности: держите автообновление от 15+ мин, назначайте отдельные прокси/туннели на профили и включайте закрытие предыдущего окна при переключении во избежание одновременных сессий.',
+    });
+  }
+}
+
 ['pol-threshold', 'pol-pool-mode', 'pol-cache-age', 'pol-auto-refresh', 'pol-close-source', 'pol-notify-low'].forEach((id) => {
   const el = document.getElementById(id);
   if (el) {
-    el.addEventListener('input', () => { policyDirty = true; });
-    el.addEventListener('change', () => { policyDirty = true; });
+    el.addEventListener('input', () => { policyDirty = true; updatePolicySafetyNotice(); });
+    el.addEventListener('change', () => { policyDirty = true; updatePolicySafetyNotice(); });
   }
 });
 
@@ -1883,7 +1922,7 @@ document.getElementById('btn-save-policy').addEventListener('click', async () =>
           threshold_percent: Number(document.getElementById('pol-threshold').value || 5),
           pool_mode: document.getElementById('pol-pool-mode').value,
           max_cache_age_seconds: Number(document.getElementById('pol-cache-age').value || 1800),
-          auto_refresh_minutes: Number(document.getElementById('pol-auto-refresh').value || 10),
+          auto_refresh_minutes: Number(document.getElementById('pol-auto-refresh').value || 15),
           close_source_on_switch: document.getElementById('pol-close-source').checked,
           notify_low_quota: document.getElementById('pol-notify-low').checked,
         },
@@ -2340,6 +2379,27 @@ setInterval(() => {
   }
 }, 30000);
 
+function initSafetyBanner() {
+  const banner = document.getElementById('safety-banner');
+  const dismissBtn = document.getElementById('btn-dismiss-safety');
+  if (!banner) return;
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem(SAFETY_DISMISS_KEY) === '1';
+  } catch {}
+  banner.classList.toggle('hidden', dismissed);
+  if (dismissBtn) {
+    dismissBtn.addEventListener('click', () => {
+      banner.classList.add('hidden');
+      try {
+        localStorage.setItem(SAFETY_DISMISS_KEY, '1');
+      } catch {}
+    });
+  }
+}
+
+initSafetyBanner();
+updatePolicySafetyNotice();
 hydrateCachedProfiles();
 initLiveSync();
 loadProfiles().finally(() => {

@@ -196,7 +196,7 @@ class AntigravityWingTests(unittest.TestCase):
             self.assertTrue(res2["update_available"])
 
         loc = updater.get_local_versions(use_cache=False)
-        self.assertEqual(loc["wing_version"], "0.2")
+        self.assertEqual(loc["wing_version"], "0.2.1")
 
         res_cached = updater.check_all_versions(cache_only=True)
         self.assertEqual(res_cached["wing_remote"]["latest_release"], "v0.3.0")
@@ -742,6 +742,71 @@ class AntigravityWingTests(unittest.TestCase):
         finally:
             api_srv.shutdown()
             api_srv.server_close()
+
+    def test_background_quota_safeguards_and_pacing(self):
+        # Default polling interval is 15 minutes
+        self.assertEqual(state.load_state()["routing_policy"]["auto_refresh_minutes"], 15)
+
+        profiles.create_profile("p-disabled")
+        profiles.create_profile("p-empty")
+        profiles.create_profile("p-unsigned-cached")
+        profiles.create_profile("p-signed-a")
+        profiles.create_profile("p-signed-b")
+
+        # Give p-signed-a an email token file and p-signed-b a standalone token file
+        tok_a = self.base / "p-signed-a" / ".gemini" / auth.TOKEN_FILENAMES[0]
+        tok_a.parent.mkdir(parents=True, exist_ok=True)
+        tok_a.write_text(json.dumps({"email": "a@example.com"}), encoding="utf-8")
+
+        tok_b = self.base / "p-signed-b" / ".gemini" / auth.TOKEN_FILENAMES[1]
+        tok_b.parent.mkdir(parents=True, exist_ok=True)
+        tok_b.write_text("opaque-token", encoding="utf-8")
+
+        state.update_state(lambda s: (
+            s["profiles_meta"].update({"p-disabled": {"enabled_in_rotation": False}}),
+            s["quota_cache"].update({
+                "p-unsigned-cached": {
+                    "fetched_at": state.utc_now_iso(),
+                    "status": "not_signed_in",
+                    "groups": [],
+                    "pools": {},
+                    "summary": {},
+                }
+            }),
+        ))
+
+        # Manual/default check still reports uncached or error entries due
+        self.assertTrue(quota.is_quota_due("p-disabled"))
+        self.assertTrue(quota.is_quota_due("p-empty"))
+        self.assertTrue(quota.is_quota_due("p-unsigned-cached"))
+
+        # Background safeguards skip disabled, empty unauthenticated, and not_signed_in profiles
+        self.assertFalse(quota.is_quota_due("p-disabled", skip_disabled=True, skip_unsigned=True))
+        self.assertFalse(quota.is_quota_due("p-empty", skip_disabled=True, skip_unsigned=True))
+        self.assertFalse(quota.is_quota_due("p-unsigned-cached", skip_disabled=True, skip_unsigned=True))
+        self.assertTrue(quota.is_quota_due("p-signed-a", skip_disabled=True, skip_unsigned=True))
+        self.assertTrue(quota.is_quota_due("p-signed-b", skip_disabled=True, skip_unsigned=True))
+
+        fetched = []
+        sleeps = []
+
+        def fake_fetch(name: str):
+            fetched.append(name)
+            return {"status": "ok", "groups": [], "pools": {}, "summary": {}}
+
+        with mock.patch.object(quota, "fetch_profile_quota", side_effect=fake_fetch), \
+             mock.patch.object(quota.time, "sleep", side_effect=lambda s: sleeps.append(s)):
+            res = quota.refresh_due_quotas(
+                ["p-disabled", "p-empty", "p-unsigned-cached", "p-signed-a", "p-signed-b"],
+                max_workers=1,
+                skip_disabled=True,
+                skip_unsigned=True,
+                stagger_seconds=0.5,
+            )
+
+        self.assertEqual(res["refreshed_profiles"], ["p-signed-a", "p-signed-b"])
+        self.assertEqual(fetched, ["p-signed-a", "p-signed-b"])
+        self.assertEqual(sleeps, [0.5])
 
 
 if __name__ == "__main__":

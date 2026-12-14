@@ -239,7 +239,7 @@ def main() -> None:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "antigravity-wing", "version": "0.2"},
+                    "serverInfo": {"name": "antigravity-wing", "version": "0.2.1"},
                 },
             })
         elif method == "notifications/initialized":

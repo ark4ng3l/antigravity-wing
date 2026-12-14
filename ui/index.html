@@ -24,7 +24,7 @@
           </div>
           <div class="brand-meta">
             <h1 data-i18n="brand_title">Antigravity Wing</h1>
-            <span id="sidebar-version" class="version-pill">v0.2</span>
+            <span id="sidebar-version" class="version-pill">v0.2.1</span>
           </div>
         </div>
         <button id="btn-lang-toggle" class="icon-btn" title="Switch Language (EN / فارسی / Русский)">EN</button>
@@ -131,6 +131,14 @@
             <button id="btn-import-profile" class="btn btn-outline" data-i18n="btn_import_zip">Import .zip</button>
             <button id="btn-new-profile" class="btn btn-primary" data-i18n="btn_new_profile">+ New Profile</button>
           </div>
+        </div>
+
+        <div id="safety-banner" class="alert-banner safety-banner hidden" role="status">
+          <div class="safety-banner-body">
+            <strong data-i18n="safety_title">Account Safety Notice</strong>
+            <span data-i18n="safety_banner_text">Local isolation keeps auth tokens separate, not invisible. Assign dedicated proxies/tunnels per account, keep quota polling at 15+ min, and follow Google Terms of Service.</span>
+          </div>
+          <button id="btn-dismiss-safety" class="btn btn-sm btn-ghost safety-dismiss" type="button" data-i18n="btn_dismiss">Dismiss</button>
         </div>
 
         <div id="recommendations-bar" class="rec-bar hidden"></div>
@@ -256,6 +264,9 @@
               <input id="pol-notify-low" type="checkbox" />
               <span data-i18n="lbl_desktop_alert">Desktop alert on low quota</span>
             </label>
+          </div>
+          <div id="policy-safety-warning" class="alert-banner policy-safety-note" role="status">
+            <span id="policy-safety-text"></span>
           </div>
           <div class="card-footer-actions">
             <button id="btn-save-policy" class="btn btn-primary" data-i18n="btn_save_policy">Save Policy</button>
@@ -512,6 +523,9 @@
     <div class="modal-card">
       <h3><span data-i18n="mod_connect">Connect Account</span> — <span id="login-prof-title"></span></h3>
       <p class="subtitle" data-i18n="sub_login_modal">Runs isolated agy login inside this profile without affecting other accounts.</p>
+      <div class="alert-banner modal-safety-note">
+        <span data-i18n="login_safety_note">Verify the active profile proxy/tunnel before signing in, avoid rapid repeated logins on the same IP, and keep per-account sessions separated.</span>
+      </div>
       <div class="login-modes">
         <button id="btn-login-browser" class="btn btn-primary" data-i18n="btn_login_browser">Open Browser Login</button>
         <button id="btn-login-nobrowser" class="btn btn-outline" data-i18n="btn_login_url">Generate URL (No-Browser)</button>

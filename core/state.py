@@ -51,7 +51,7 @@ def _default_state() -> Dict[str, Any]:
             "pool_mode": "any",  # any | all
             "selected_pools": [],  # empty = evaluate all discovered groups
             "max_cache_age_seconds": 1800,
-            "auto_refresh_minutes": 10,
+            "auto_refresh_minutes": 15,
             "close_source_on_switch": False,
             "notify_low_quota": True,
         },

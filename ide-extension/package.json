@@ -2,7 +2,7 @@
   "name": "antigravity-wing-switcher",
   "displayName": "Antigravity Wing Switcher",
   "description": "In-IDE sidebar & status bar account switcher, Round-Robin & Best-Quota router, and live 5h/weekly quota monitor.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "antigravity-wing",
   "engines": {
     "vscode": "^1.85.0"

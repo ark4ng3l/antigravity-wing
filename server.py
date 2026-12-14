@@ -411,13 +411,19 @@ def _background_scheduler_loop(stop_event: threading.Event) -> None:
         try:
             st = load_state()
             pol = st.get("routing_policy") or {}
-            interval_min = max(1, int(pol.get("auto_refresh_minutes", 10)))
+            interval_min = max(1, int(pol.get("auto_refresh_minutes", 15)))
             threshold = float(pol.get("threshold_percent", 5.0))
             notify = bool(pol.get("notify_low_quota", True))
 
-            # Use max_cache_age or interval_min to refresh due profiles
+            # Background loop skips disabled/unsigned profiles and paces requests gently
             names = list_profile_names(include_default=True)
-            res = refresh_due_quotas(names)
+            res = refresh_due_quotas(
+                names,
+                max_workers=1,
+                skip_disabled=True,
+                skip_unsigned=True,
+                stagger_seconds=1.2,
+            )
             for pname, q in (res.get("results") or {}).items():
                 sm = q.get("summary") or {}
                 h5 = sm.get("five_hour_percent")
@@ -439,7 +445,7 @@ def _background_scheduler_loop(stop_event: threading.Event) -> None:
 
 
 class WingHandler(BaseHTTPRequestHandler):
-    server_version = "AntigravityWing/0.2"
+    server_version = "AntigravityWing/0.2.1"
 
     def log_message(self, format: str, *args: Any) -> None:
         return

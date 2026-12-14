@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from .auth import build_profile_env, ensure_auth_isolation, get_agy_binary
+from .auth import TOKEN_FILENAMES, build_profile_env, ensure_auth_isolation, get_agy_binary, get_profile_email
+from .paths import get_profile_dir
 from .state import load_state, update_state, utc_now_iso
 
 
@@ -240,12 +242,34 @@ def fetch_profile_quota(profile_name: str, timeout: int = 30) -> Dict[str, Any]:
     return entry
 
 
-def is_quota_due(profile_name: str, max_cache_age_seconds: Optional[int] = None) -> bool:
+def _has_profile_credentials(profile_name: str) -> bool:
+    """Return True if a profile appears to have local auth tokens or email identity."""
+    if get_profile_email(profile_name):
+        return True
+    gemini_dir = get_profile_dir(profile_name) / ".gemini"
+    return any((gemini_dir / fn).exists() for fn in TOKEN_FILENAMES)
+
+
+def is_quota_due(
+    profile_name: str,
+    max_cache_age_seconds: Optional[int] = None,
+    skip_disabled: bool = False,
+    skip_unsigned: bool = False,
+) -> bool:
     """Return True if quota cache is missing, stale, or a reset_time has already elapsed."""
     state = load_state()
+    if skip_disabled:
+        meta = (state.get("profiles_meta") or {}).get(profile_name) or {}
+        if meta.get("enabled_in_rotation") is False:
+            return False
     if max_cache_age_seconds is None:
         max_cache_age_seconds = int((state.get("routing_policy") or {}).get("max_cache_age_seconds", 1800))
     entry = (state.get("quota_cache") or {}).get(profile_name)
+    if skip_unsigned:
+        if entry and entry.get("status") == "not_signed_in":
+            return False
+        if not entry and not _has_profile_credentials(profile_name):
+            return False
     if not entry or entry.get("status") not in ("ok",):
         return True
 
@@ -264,12 +288,20 @@ def is_quota_due(profile_name: str, max_cache_age_seconds: Optional[int] = None)
     return False
 
 
-def refresh_all_quotas(profile_names: List[str], max_workers: int = 4) -> Dict[str, Dict[str, Any]]:
+def refresh_all_quotas(
+    profile_names: List[str],
+    max_workers: int = 2,
+    stagger_seconds: float = 0.3,
+) -> Dict[str, Dict[str, Any]]:
     results: Dict[str, Dict[str, Any]] = {}
     if not profile_names:
         return results
     with ThreadPoolExecutor(max_workers=min(max_workers, len(profile_names))) as pool:
-        futs = {pool.submit(fetch_profile_quota, name): name for name in profile_names}
+        futs: Dict[Any, str] = {}
+        for idx, name in enumerate(profile_names):
+            if idx > 0 and stagger_seconds > 0:
+                time.sleep(stagger_seconds)
+            futs[pool.submit(fetch_profile_quota, name)] = name
         for fut, name in futs.items():
             try:
                 results[name] = fut.result()
@@ -278,9 +310,23 @@ def refresh_all_quotas(profile_names: List[str], max_workers: int = 4) -> Dict[s
     return results
 
 
-def refresh_due_quotas(profile_names: List[str], max_workers: int = 4) -> Dict[str, Any]:
-    due = [name for name in profile_names if is_quota_due(name)]
-    refreshed = refresh_all_quotas(due, max_workers=max_workers) if due else {}
+def refresh_due_quotas(
+    profile_names: List[str],
+    max_workers: int = 2,
+    skip_disabled: bool = True,
+    skip_unsigned: bool = False,
+    stagger_seconds: float = 0.3,
+) -> Dict[str, Any]:
+    due = [
+        name
+        for name in profile_names
+        if is_quota_due(name, skip_disabled=skip_disabled, skip_unsigned=skip_unsigned)
+    ]
+    refreshed = (
+        refresh_all_quotas(due, max_workers=max_workers, stagger_seconds=stagger_seconds)
+        if due
+        else {}
+    )
     return {"checked": len(profile_names), "refreshed_profiles": due, "results": refreshed}
 
 

@@ -6,7 +6,7 @@
 
 Manage **Antigravity App**, **Antigravity IDE**, and **`agy` CLI** from one clean dark-mode Control Center — with zero external Python dependencies.
 
-[![Version](https://img.shields.io/badge/version-0.2-fafafa?style=flat-square&labelColor=18181d)](./VERSION)
+[![Version](https://img.shields.io/badge/version-0.2.1-fafafa?style=flat-square&labelColor=18181d)](./VERSION)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3b82f6?style=flat-square&labelColor=18181d)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-10b981?style=flat-square&labelColor=18181d)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181d)](./LICENSE)
@@ -231,6 +231,21 @@ antigravity-wing/
 | **Windows** | `AppData\Roaming\Antigravity*` | Start Menu `.lnk` | WinForms Balloon / System Tray |
 | **macOS** | `Library/Application Support/Antigravity*` | `~/Applications/*.app` bundle | `osascript` notification & Terminal |
 | **Linux** | `~/.config/Antigravity*` (`XDG_*` isolated) | `~/.local/share/applications/*.desktop` | `notify-send` & auto terminal |
+
+---
+
+## Account Safety & Disclaimer
+
+> [!WARNING]
+> **Local isolation does not guarantee immunity from account restrictions.**
+> Antigravity Wing isolates local credentials, `--user-data-dir` / `XDG_*` storage, and per-profile proxy environment variables on your machine. It cannot alter server-side Google policies, rate limits, or Terms of Service enforcement. Use multi-account workflows responsibly (e.g., separating legitimate personal, work, or client workspaces).
+
+To minimize accidental rate-limiting or automated security flags:
+
+1. **Assign dedicated proxies/tunnels per account:** Use **Tunnels & Proxies** (or each profile's `proxy_url`) and test outbound connectivity before signing in. Prefer consistent, trusted IPs rather than rapidly rotating shared datacenter endpoints.
+2. **Avoid aggressive background quota polling:** Keep **Background Refresh** at **`15+` minutes** and **Max Cache Age** at **`1800` seconds** (the background scheduler automatically skips disabled and unsigned profiles and staggers requests gently).
+3. **Avoid concurrent or rapid-fire logins:** Verify your active IP/proxy before opening browser OAuth, avoid logging in/out repeatedly from the same IP in a short window, and enable **Close previous window on switch** if you want to prevent overlapping active sessions.
+4. **Stay within fair-use limits & Terms of Service:** Never attempt to automate ToS violations or circumvent platform limits.
 
 ---
 

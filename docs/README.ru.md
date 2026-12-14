@@ -4,7 +4,7 @@
 
 Управляйте **Antigravity App**, **Antigravity IDE** и **`agy` CLI** из одной тёмной панели управления на Python 3.11+ без внешних зависимостей.
 
-[![Version](https://img.shields.io/badge/version-0.2-fafafa?style=flat-square&labelColor=18181d)](../VERSION)
+[![Version](https://img.shields.io/badge/version-0.2.1-fafafa?style=flat-square&labelColor=18181d)](../VERSION)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3b82f6?style=flat-square&labelColor=18181d)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-10b981?style=flat-square&labelColor=18181d)](#установка-и-запуск)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181d)](../LICENSE)
@@ -103,6 +103,19 @@ python wing.py tunnels add "socks5://127.0.0.1:1080" --name local-socks
 python wing.py tunnels test <tunnel_id>     # Проверить задержку и выходной IP
 python wing.py version --check              # Проверить обновления и релизы GitHub
 ```
+
+---
+
+## Безопасность аккаунтов и дисклеймер
+
+> [!WARNING]
+> **Локальная изоляция не гарантирует защиту от ограничений со стороны Google.**
+> Antigravity Wing изолирует директории профилей (`--user-data-dir`, `XDG_*`), токены и переменные прокси на вашем устройстве, но не влияет на серверные правила и Условия использования (ToS). Используйте разделение профилей ответственно (например, для разделения личных, рабочих и клиентских сред).
+
+Чтобы снизить риск срабатывания антифрода и rate-limit:
+- **Назначайте отдельный прокси или туннель на каждый аккаунт** и проверяйте выходной IP перед входом (`wing tunnels test`).
+- **Не используйте слишком частый опрос квот:** оставляйте фоновое обновление на уровне **15+ минут** и TTL кэша **1800 секунд** (фоновый планировщик автоматически пропускает отключённые и неавторизованные профили и распределяет запросы по времени).
+- **Избегайте частых повторных входов и одновременных сессий:** не логиньтесь сериями с одного IP и при необходимости включайте опцию закрытия предыдущего окна при переключении.
 
 ---
 

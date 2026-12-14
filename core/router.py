@@ -331,14 +331,14 @@ def check_network_preflight(proxy_url: Optional[str] = None, timeout: float = 4.
         handlers.append(urllib.request.ProxyHandler({"http": clean_proxy, "https": clean_proxy}))
     opener = urllib.request.build_opener(*handlers)
     try:
-        req = urllib.request.Request("https://ipapi.co/json/", headers={"User-Agent": "AntigravityWing/0.2"})
+        req = urllib.request.Request("https://ipapi.co/json/", headers={"User-Agent": "AntigravityWing/0.2.1"})
         with opener.open(req, timeout=timeout) as resp:
             info = json.loads(resp.read().decode("utf-8"))
             public_ip = info.get("ip")
             country = info.get("country_name") or info.get("country")
     except Exception:
         try:
-            req = urllib.request.Request("https://api.ipify.org?format=json", headers={"User-Agent": "AntigravityWing/0.2"})
+            req = urllib.request.Request("https://api.ipify.org?format=json", headers={"User-Agent": "AntigravityWing/0.2.1"})
             with opener.open(req, timeout=timeout) as resp:
                 public_ip = json.loads(resp.read().decode("utf-8")).get("ip")
         except Exception:
