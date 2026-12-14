@@ -163,6 +163,7 @@ function activate(context) {
         ...opts,
       });
       vscode.window.showInformationMessage(`Antigravity Wing: Switched to '${res.to}' (${res.reason})`);
+      await updateViews();
     } catch (err) {
       vscode.window.showErrorMessage(`Antigravity Wing switch failed: ${err.message}`);
     }

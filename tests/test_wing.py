@@ -6,6 +6,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -20,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 import mcp_server
 from core import auth, conversations, paths, profiles, quota, router, state, tunnels, updater
-from server import WingHandler
+from server import WingHandler, _WatcherMonitor, _WingHTTPServer
 
 
 class AntigravityWingTests(unittest.TestCase):
@@ -502,6 +503,234 @@ class AntigravityWingTests(unittest.TestCase):
             str(self.real_home).lower(),
             True,
         ), "app")
+
+    def test_live_sync_sse_headers_and_watchers(self):
+        import http.client
+
+        profiles.create_profile("sse-prof")
+        srv = _WingHTTPServer(("127.0.0.1", 0), WingHandler)
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+        conn = None
+        try:
+            for ep in ("/", "/app.js", "/api/profiles", "/api/revision"):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}{ep}", timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    cc = r.headers.get("Cache-Control", "")
+                    self.assertIn("no-store", cc)
+
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("GET", "/api/events")
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 200)
+            self.assertIn("text/event-stream", resp.getheader("Content-Type", ""))
+
+            def _read_sse_event():
+                ev_name = None
+                data_line = None
+                while True:
+                    line = resp.fp.readline().decode("utf-8").rstrip("\r\n")
+                    if line == "":
+                        if ev_name or data_line:
+                            return ev_name, json.loads(data_line or "{}")
+                        continue
+                    if line.startswith(":"):
+                        continue
+                    if line.startswith("event: "):
+                        ev_name = line[7:]
+                    elif line.startswith("data: "):
+                        data_line = line[6:]
+
+            ev0, hello = _read_sse_event()
+            self.assertEqual(ev0, "hello")
+            self.assertIn("boot_id", hello)
+            self.assertIn("ui_hash", hello)
+
+            # Mutating state (like quota fetch) pushes an immediate SSE update
+            state.update_state(lambda s: s["quota_cache"].__setitem__("sse-prof", {"status": "ok", "summary": {"five_hour_percent": 88.0}}))
+            ev1, upd1 = _read_sse_event()
+            self.assertEqual(ev1, "update")
+            self.assertIn("profiles", upd1["scopes"])
+            self.assertGreater(upd1["revision"], hello["revision"])
+
+            # Disk watcher detects external profile creation (e.g. CLI wing new)
+            mon = _WatcherMonitor()
+            mon.poll_once(check_processes=False)
+            profiles.create_profile("cli-created")
+            changed = mon.poll_once(check_processes=False)
+            self.assertIn("profiles", changed)
+            ev2, upd2 = _read_sse_event()
+            self.assertEqual(ev2, "update")
+            self.assertIn("profiles", upd2["scopes"])
+
+            # Browser OAuth login tracking fires completion & SSE login event
+            fake_proc = mock.MagicMock()
+            fake_proc.wait.return_value = 0
+            with mock.patch.object(auth, "get_agy_binary", return_value="agy"), \
+                 mock.patch.object(auth.subprocess, "Popen", return_value=fake_proc):
+                lres = auth.start_cli_login("sse-prof", no_browser=False)
+            self.assertTrue(lres["ok"])
+            self.assertIn("session_id", lres)
+            ev3, upd3 = _read_sse_event()
+            self.assertEqual(ev3, "update")
+            self.assertIn("login", upd3["scopes"])
+            self.assertIn("profiles", upd3["scopes"])
+            sess = auth.get_cli_login_session(lres["session_id"])
+            self.assertIsNotNone(sess)
+            self.assertTrue(sess["done"])
+            self.assertTrue(sess["success"])
+        finally:
+            if conn is not None:
+                conn.close()
+            srv.shutdown()
+            srv.server_close()
+
+    def test_hardening_fixes_proxy_preflight_bindings_quota_and_stderr_drain(self):
+        # 1. Profile name validation blocks traversal on destructive / export helpers
+        for fn in (
+            lambda: profiles.delete_profile(".."),
+            lambda: profiles.export_profile_zip("..", Path(self.tmp.name) / "x.zip"),
+            lambda: profiles.rename_profile("..", "safe-name"),
+            lambda: profiles.save_template("..", "tpl"),
+            lambda: profiles.sync_settings_from_default(".."),
+            lambda: conversations.list_conversations(".."),
+        ):
+            with self.assertRaises(ValueError):
+                fn()
+
+        # 2. Trojan ws/fp + VMess truthy tls config builders
+        t_tr = tunnels.parse_tunnel_input("trojan://pwd@tr.example.com:443?type=ws&path=/tj&host=cdn.tr.example.com&fp=chrome#TJ")
+        sb_tr = tunnels._build_sing_box_config(t_tr, 18085)
+        self.assertEqual(sb_tr["outbounds"][0]["transport"]["type"], "ws")
+        self.assertEqual(sb_tr["outbounds"][0]["transport"]["path"], "/tj")
+        self.assertEqual(sb_tr["outbounds"][0]["tls"]["utls"]["fingerprint"], "chrome")
+        xr_tr = tunnels._build_xray_config(t_tr, 18086)
+        self.assertEqual(xr_tr["outbounds"][0]["streamSettings"]["network"], "ws")
+        self.assertEqual(xr_tr["outbounds"][0]["streamSettings"]["wsSettings"]["path"], "/tj")
+
+        vm_bool = base64.b64encode(json.dumps({
+            "v": "2", "ps": "VMBool", "add": "vm.example.com", "port": 443,
+            "id": "33333333-3333-3333-3333-333333333333", "net": "grpc", "tls": "1", "serviceName": "vmg",
+        }).encode("utf-8")).decode("ascii")
+        t_vmb = tunnels.parse_tunnel_input(f"vmess://{vm_bool}")
+        sb_vmb = tunnels._build_sing_box_config(t_vmb, 18087)
+        self.assertTrue(sb_vmb["outbounds"][0]["tls"]["enabled"])
+        self.assertEqual(sb_vmb["outbounds"][0]["transport"]["type"], "grpc")
+
+        # 3. _launch_proxy_engine drains >100KB stderr without pipe deadlock
+        noisy_script = Path(self.tmp.name) / "noisy_engine.py"
+        noisy_script.write_text(
+            "import sys, time\nsys.stderr.write(('ERR_LINE\\n' * 15000))\nsys.stderr.flush()\ntime.sleep(5)\n",
+            encoding="utf-8",
+        )
+        orig_popen = tunnels.subprocess.Popen
+        def _fake_engine_popen(cmd, **kwargs):
+            return orig_popen([sys.executable, str(noisy_script)], **kwargs)
+        try:
+            with mock.patch.object(tunnels.subprocess, "Popen", side_effect=_fake_engine_popen):
+                res = tunnels._launch_proxy_engine("drain-test", "sing-box", "sing-box", {"inbounds": []}, 18088)
+            self.assertTrue(res["ok"])
+            time.sleep(0.25)
+            self.assertIsNone(tunnels._ACTIVE_PROCS["drain-test"]["proc"].poll())
+        finally:
+            tunnels.stop_tunnel("drain-test")
+
+        # 4. Workspace binding matches regardless of casing / trailing slash when strategy=None
+        profiles.create_profile("bound-prof")
+        profiles.create_profile("other-prof")
+        ws_path = str(Path(self.tmp.name) / "MyRepo")
+        state.update_state(lambda s: s.__setitem__("workspace_bindings", {ws_path: "bound-prof"}))
+        picked = router.pick_next_profile(
+            strategy=None,
+            workspace=ws_path.lower() + os.sep,
+            fallback_strategy="best-quota",
+        )
+        self.assertEqual(picked["profile"], "bound-prof")
+        self.assertEqual(picked["reason"], "workspace-binding")
+
+        # 5. check_network_preflight routes endpoint checks through HTTP proxy when provided
+        seen_connects = []
+        class ProxyHandler(BaseHTTPRequestHandler):
+            def do_CONNECT(self):
+                seen_connects.append(self.path)
+                self.send_response(200, "Connection Established")
+                self.end_headers()
+            def do_GET(self):
+                body = json.dumps({"ip": "203.0.113.5", "country_name": "Testland"}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            def log_message(self, *args):
+                return
+
+        px_srv = ThreadingHTTPServer(("127.0.0.1", 0), ProxyHandler)
+        px_port = px_srv.server_address[1]
+        threading.Thread(target=px_srv.serve_forever, daemon=True).start()
+        try:
+            net = router.check_network_preflight(proxy_url=f"http://127.0.0.1:{px_port}", timeout=2.0)
+            self.assertTrue(net["reachable"])
+            self.assertIn("accounts.google.com:443", seen_connects)
+            self.assertIn("oauth2.googleapis.com:443", seen_connects)
+            self.assertIn("generativelanguage.googleapis.com:443", seen_connects)
+            self.assertIn("ipapi.co:443", seen_connects)
+            self.assertIn("api.ipify.org:443", seen_connects)
+        finally:
+            px_srv.shutdown()
+            px_srv.server_close()
+
+        # 6. Quota consecutive timeouts preserve cached data & keep health as stale (not needs_attention)
+        profiles.create_profile("q-preserve")
+        state.update_state(lambda s: s["quota_cache"].__setitem__("q-preserve", {
+            "fetched_at": "2026-12-14T00:00:00Z",
+            "status": "ok",
+            "groups": [{"name": "Gemini", "buckets": [{"window": "5h", "remaining_percent": 77.0}]}],
+            "pools": {"Gemini": {"five_hour_percent": 77.0}},
+            "summary": {"five_hour_percent": 77.0},
+        }))
+        with mock.patch.object(quota, "get_agy_binary", return_value="agy"), \
+             mock.patch.object(quota.subprocess, "run", side_effect=quota.subprocess.TimeoutExpired("agy", 30)):
+            e1 = quota.fetch_profile_quota("q-preserve", timeout=1)
+            e2 = quota.fetch_profile_quota("q-preserve", timeout=1)
+        self.assertTrue(e1["stale_from_error"])
+        self.assertTrue(e2["stale_from_error"])
+        self.assertEqual(e2["summary"]["five_hour_percent"], 77.0)
+        self.assertEqual(e2["last_ok_at"], "2026-12-14T00:00:00Z")
+        self.assertEqual(profiles.classify_profile_health({"meta": {}, "quota": {**e2, "is_due": True}}), "stale")
+
+        # 7. SQLite URI helper works with '#' in path
+        hash_dir = Path(self.tmp.name) / "folder#1"
+        hash_dir.mkdir(parents=True, exist_ok=True)
+        hash_db = hash_dir / "chat#1.db"
+        hc = sqlite3.connect(str(hash_db))
+        hc.execute("CREATE TABLE meta (title TEXT)")
+        hc.execute("INSERT INTO meta VALUES ('Hash Title')")
+        hc.commit()
+        hc.close()
+        self.assertEqual(conversations._extract_summary_from_db(hash_db)[0], "Hash Title")
+
+        # 8. Server IPv6 Host validation allows [::1] and rejects malformed/remote bracket hosts
+        import http.client
+        api_srv = _WingHTTPServer(("127.0.0.1", 0), WingHandler)
+        api_port = api_srv.server_address[1]
+        threading.Thread(target=api_srv.serve_forever, daemon=True).start()
+        try:
+            c1 = http.client.HTTPConnection("127.0.0.1", api_port, timeout=5)
+            c1.request("PATCH", "/api/settings", body="{}", headers={"Host": f"[::1]:{api_port}", "Content-Type": "application/json"})
+            r1 = c1.getresponse()
+            self.assertEqual(r1.status, 200)
+            c1.close()
+
+            c2 = http.client.HTTPConnection("127.0.0.1", api_port, timeout=5)
+            c2.request("PATCH", "/api/settings", body="{}", headers={"Host": f"[evil.example]:{api_port}", "Content-Type": "application/json"})
+            r2 = c2.getresponse()
+            self.assertEqual(r2.status, 403)
+            c2.close()
+        finally:
+            api_srv.shutdown()
+            api_srv.server_close()
 
 
 if __name__ == "__main__":

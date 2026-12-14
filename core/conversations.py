@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .paths import get_handoffs_dir, get_profile_dir
+from .paths import get_handoffs_dir, get_profile_dir, require_valid_profile_name
 
 GEMINI_SUBDIRS = ("antigravity", "antigravity-ide", "antigravity-cli", ".antigravity-ide")
 
@@ -45,7 +45,7 @@ def _extract_title_from_brain(brain_path: Path) -> Optional[str]:
 def _extract_summary_from_db(db_path: Path) -> tuple[Optional[str], Optional[str]]:
     title, workspace = None, None
     try:
-        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
         cur = conn.cursor()
         tables = [r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
         for tbl in tables:
@@ -84,6 +84,7 @@ def _find_transcript_file(brain_path: Path) -> Optional[Path]:
 
 def list_conversations(profile_name: str) -> List[Dict[str, Any]]:
     """Scan conversations across antigravity, antigravity-ide, and antigravity-cli."""
+    require_valid_profile_name(profile_name, allow_default=True)
     pdir = get_profile_dir(profile_name)
     seen_ids = set()
     results: List[Dict[str, Any]] = []
@@ -223,6 +224,8 @@ def copy_conversation(
     fork_new_id: bool = False,
 ) -> Dict[str, Any]:
     """Safely copy (or fork) a conversation and its brain artifacts to another profile."""
+    require_valid_profile_name(src_profile, allow_default=True)
+    require_valid_profile_name(dest_profile, allow_default=True)
     convos = list_conversations(src_profile)
     convo = next((c for c in convos if c["id"].lower().startswith(convo_id.lower())), None)
     if not convo:
@@ -238,7 +241,7 @@ def copy_conversation(
     dest_file = dest_conv_dir / f"{target_id}{convo['ext']}"
 
     if convo["ext"] == ".db":
-        src_conn = sqlite3.connect(f"file:{convo['file_path']}?mode=ro", uri=True)
+        src_conn = sqlite3.connect(f"{Path(convo['file_path']).resolve().as_uri()}?mode=ro", uri=True)
         dest_conn = sqlite3.connect(str(dest_file))
         src_conn.backup(dest_conn)
         dest_conn.close()
@@ -334,6 +337,7 @@ def export_conversation_zip(profile_name: str, convo_id: str, output_zip: Path) 
 
 def import_conversation_zip(zip_path: Path, dest_profile: str, fork_new_id: bool = False) -> Dict[str, Any]:
     """Import a conversation archive (.zip) into the destination profile."""
+    require_valid_profile_name(dest_profile, allow_default=True)
     if not zip_path.exists():
         raise FileNotFoundError(f"Archive not found: {zip_path}")
 
@@ -386,6 +390,7 @@ def import_conversation_zip(zip_path: Path, dest_profile: str, fork_new_id: bool
 
 
 def delete_conversation(profile_name: str, convo_id: str) -> bool:
+    require_valid_profile_name(profile_name, allow_default=True)
     convos = list_conversations(profile_name)
     convo = next((c for c in convos if c["id"].lower().startswith(convo_id.lower())), None)
     if not convo:
@@ -421,7 +426,7 @@ def check_orphaned_conversations(profile_names: List[str]) -> List[Dict[str, Any
             if not sum_db.exists():
                 continue
             try:
-                conn = sqlite3.connect(f"file:{sum_db}?mode=ro", uri=True)
+                conn = sqlite3.connect(f"{sum_db.resolve().as_uri()}?mode=ro", uri=True)
                 tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
                 for tbl in tables:
                     cols = [c[1] for c in conn.execute(f"PRAGMA table_info('{tbl}')").fetchall()]

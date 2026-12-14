@@ -477,9 +477,24 @@ let stateCache = { profiles: [], products: {}, recommendations: {}, ui_prefs: { 
 let convosCache = [];
 let activeLoginSessionId = null;
 let activeLoginProfile = null;
+let activeLoginPollTimer = null;
 let activeCopyConvo = null;
 let activeEditProfile = null;
 let openMenuName = null;
+let currentLang = null;
+let refreshingProfiles = new Set();
+let busyTunnels = new Set();
+let profilesFetchPromise = null;
+let profilesFetchDirty = false;
+let liveSource = null;
+let liveBootId = null;
+let liveUiHash = null;
+let pendingUiReload = false;
+let syncTimer = null;
+let pendingScopes = new Set();
+let lastSyncAt = 0;
+let policyDirty = false;
+let toastTimer = null;
 
 function escHtml(str) {
   return String(str ?? '')
@@ -495,16 +510,38 @@ function toast(msg, isError = false) {
   el.textContent = msg;
   el.style.borderColor = isError ? 'var(--rose)' : 'var(--border-strong)';
   el.classList.remove('hidden');
-  setTimeout(() => el.classList.add('hidden'), 3600);
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const { headers, ...rest } = opts;
+  const res = await fetch(path, {
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', ...(headers || {}) },
+    ...rest,
+  });
   const data = await res.json();
   if (!res.ok || data.ok === false) {
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data;
+}
+
+function setBtnBusy(btnOrId, busy, busyLabel = null) {
+  const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+  if (!btn) return;
+  if (busy) {
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+    if (busyLabel) btn.textContent = busyLabel;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+  }
 }
 
 function fmtCountdown(sec) {
@@ -534,12 +571,73 @@ function openModal(id) {
   closeAllMenus();
   document.getElementById(id).classList.remove('hidden');
 }
-function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+  if (id === 'modal-login' && activeLoginPollTimer) {
+    clearTimeout(activeLoginPollTimer);
+    activeLoginPollTimer = null;
+  }
+  if (pendingUiReload && !document.querySelector('.modal:not(.hidden)')) {
+    window.location.reload();
+  }
+}
 window.closeModal = closeModal;
 
 document.addEventListener('click', (e) => {
+  const actEl = e.target.closest('[data-action]');
+  if (actEl) {
+    const act = actEl.dataset.action;
+    if (act === 'toggle-menu') {
+      e.stopPropagation();
+      const menu = actEl.closest('.more-wrap')?.querySelector('.dropdown-menu');
+      document.querySelectorAll('.dropdown-menu').forEach((m) => {
+        if (m !== menu) m.classList.add('hidden');
+      });
+      if (menu) {
+        const isHidden = menu.classList.contains('hidden');
+        menu.classList.toggle('hidden', !isHidden);
+        openMenuName = isHidden ? (actEl.dataset.profile || null) : null;
+      }
+      return;
+    }
+    if (actEl.classList.contains('dropdown-item') || !e.target.closest('.more-wrap')) {
+      closeAllMenus();
+    }
+    if (act === 'launch') window.launchOne(actEl.dataset.profile, actEl.dataset.target === '__selected__' ? document.getElementById('target-select').value : actEl.dataset.target);
+    else if (act === 'refresh-quota') window.refreshOneQuota(actEl.dataset.profile);
+    else if (act === 'login') window.openLoginModal(actEl.dataset.profile);
+    else if (act === 'edit-meta') window.openEditMetaModal(actEl.dataset.profile);
+    else if (act === 'sync-settings') window.syncSettings(actEl.dataset.profile);
+    else if (act === 'clone') window.cloneOne(actEl.dataset.profile);
+    else if (act === 'rename') window.renameOne(actEl.dataset.profile);
+    else if (act === 'export-profile') window.open(`/api/profiles/${encodeURIComponent(actEl.dataset.profile)}/export`);
+    else if (act === 'delete-profile') window.deleteOne(actEl.dataset.profile);
+    else if (act === 'preview-convo') window.previewConvo(Number(actEl.dataset.idx));
+    else if (act === 'copy-convo') window.openCopyModal(Number(actEl.dataset.idx));
+    else if (act === 'export-convo') window.open(`/api/convos/export?profile=${encodeURIComponent(actEl.dataset.profile)}&id=${encodeURIComponent(actEl.dataset.convoId)}`);
+    else if (act === 'delete-convo') window.deleteConvo(Number(actEl.dataset.idx));
+    else if (act === 'remove-binding') window.removeBinding(actEl.dataset.ws);
+    else if (act === 'use-template') window.createFromTemplatePrompt(actEl.dataset.template);
+    else if (act === 'delete-template') window.deleteTemplate(actEl.dataset.template);
+    else if (act === 'remove-repo') window.removeTrackedRepo(actEl.dataset.repo);
+    else if (act === 'restore-deleted') window.restoreDeleted(actEl.dataset.folder);
+    else if (act === 'copy-donate') window.copyDonateText(actEl.dataset.copyVal, actEl.dataset.copyLabel);
+    else if (act === 'set-default-tunnel') window.setDefaultTunnel(actEl.dataset.tunnelId || '');
+    else if (act === 'toggle-tunnel') window.toggleTunnel(actEl.dataset.tunnelId, actEl.dataset.running === '1');
+    else if (act === 'test-tunnel') window.testTunnel(actEl.dataset.tunnelId);
+    else if (act === 'delete-tunnel') window.deleteTunnel(actEl.dataset.tunnelId);
+    return;
+  }
   if (!e.target.closest('.more-wrap')) {
     closeAllMenus();
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const actEl = e.target.closest('[data-change-action]');
+  if (!actEl) return;
+  if (actEl.dataset.changeAction === 'toggle-rotation') {
+    window.toggleRotation(actEl.dataset.profile, Boolean(actEl.checked));
   }
 });
 
@@ -557,8 +655,9 @@ window.toggleCardMenu = (name, ev) => {
   }
 };
 
-function applyLanguage(lang) {
+function applyLanguage(lang, { skipTabReload = false, skipRender = false } = {}) {
   const active = LANG_ORDER.includes(lang) ? lang : 'en';
+  currentLang = active;
   const dict = I18N[active] || I18N.en;
   document.documentElement.lang = active;
   document.documentElement.dir = active === 'fa' ? 'rtl' : 'ltr';
@@ -576,13 +675,17 @@ function applyLanguage(lang) {
   });
   const pSearch = document.getElementById('prof-search');
   if (pSearch) pSearch.placeholder = dict.ph_search_profiles;
-  renderRecommendations(stateCache.recommendations);
-  renderProfiles();
-  renderHealthStatus();
-  if (document.getElementById('tab-tunnels')?.classList.contains('active')) loadTunnels();
-  if (document.getElementById('tab-convos')?.classList.contains('active')) loadConvos();
-  if (document.getElementById('tab-analytics')?.classList.contains('active')) loadAnalytics();
-  if (document.getElementById('tab-routing')?.classList.contains('active') || document.getElementById('tab-history')?.classList.contains('active')) loadRoutingAndHistory();
+  if (!skipRender) {
+    renderRecommendations(stateCache.recommendations);
+    renderProfiles();
+    renderHealthStatus();
+  }
+  if (!skipTabReload) {
+    if (document.getElementById('tab-tunnels')?.classList.contains('active')) loadTunnels();
+    if (document.getElementById('tab-convos')?.classList.contains('active')) loadConvos();
+    if (document.getElementById('tab-analytics')?.classList.contains('active')) loadAnalytics();
+    if (document.getElementById('tab-routing')?.classList.contains('active') || document.getElementById('tab-history')?.classList.contains('active')) loadRoutingAndHistory();
+  }
 }
 
 function renderSurfaces(products) {
@@ -604,9 +707,9 @@ function renderRecommendations(recs) {
   bar.classList.remove('hidden');
   bar.innerHTML = `
     <span style="color:var(--text-3); font-weight:600; font-size:11.5px;">${pickLang(lang, { en: 'RECOMMENDED', fa: 'پیشنهاد هوشمند', ru: 'РЕКОМЕНДУЕМ' })}</span>
-    ${recs.best_overall ? `<button class="btn btn-sm btn-outline" onclick="launchOne('${escHtml(recs.best_overall)}', document.getElementById('target-select').value)"><span>${pickLang(lang, { en: 'Overall:', fa: 'بهترین کلی:', ru: 'Лучший:' })}</span> <bdi dir="ltr"><strong>${escHtml(recs.best_overall)}</strong></bdi></button>` : ''}
-    ${recs.best_gemini ? `<button class="btn btn-sm btn-ghost" onclick="launchOne('${escHtml(recs.best_gemini)}', document.getElementById('target-select').value)"><bdi dir="ltr">Gemini: <strong>${escHtml(recs.best_gemini)}</strong></bdi></button>` : ''}
-    ${recs.best_claude ? `<button class="btn btn-sm btn-ghost" onclick="launchOne('${escHtml(recs.best_claude)}', document.getElementById('target-select').value)"><bdi dir="ltr">Claude/GPT: <strong>${escHtml(recs.best_claude)}</strong></bdi></button>` : ''}
+    ${recs.best_overall ? `<button class="btn btn-sm btn-outline" data-action="launch" data-profile="${escHtml(recs.best_overall)}" data-target="__selected__"><span>${pickLang(lang, { en: 'Overall:', fa: 'بهترین کلی:', ru: 'Лучший:' })}</span> <bdi dir="ltr"><strong>${escHtml(recs.best_overall)}</strong></bdi></button>` : ''}
+    ${recs.best_gemini ? `<button class="btn btn-sm btn-ghost" data-action="launch" data-profile="${escHtml(recs.best_gemini)}" data-target="__selected__"><bdi dir="ltr">Gemini: <strong>${escHtml(recs.best_gemini)}</strong></bdi></button>` : ''}
+    ${recs.best_claude ? `<button class="btn btn-sm btn-ghost" data-action="launch" data-profile="${escHtml(recs.best_claude)}" data-target="__selected__"><bdi dir="ltr">Claude/GPT: <strong>${escHtml(recs.best_claude)}</strong></bdi></button>` : ''}
   `;
 }
 
@@ -651,19 +754,35 @@ function renderProfiles() {
     const groupsArr = q.groups || [];
     const inRotation = p.meta?.enabled_in_rotation !== false;
     const burnText = sm.estimated_minutes_left != null ? ` • ~${sm.estimated_minutes_left}m pace` : '';
+    const isFetchingQuota = refreshingProfiles.has(p.name);
+    const secLeft = (b) => {
+      if (b?.reset_time) {
+        const ms = Date.parse(b.reset_time);
+        if (!Number.isNaN(ms)) return Math.max(0, Math.floor((ms - Date.now()) / 1000));
+      }
+      return b?.seconds_until_reset;
+    };
 
     let quotaHtml = '';
-    if (q.status === 'ok' && groupsArr.length > 0) {
-      quotaHtml = `<div class="quota-block">` + groupsArr.map((grp) => {
+    if ((q.status === 'ok' || q.stale_from_error) && groupsArr.length > 0) {
+      const staleNote = q.stale_from_error
+        ? `<div class="quota-meta" style="color:var(--amber);" title="${escHtml(q.error || '')}">
+            <span>${escHtml(q.status === 'timeout' ? pickLang(lang, { en: 'Cached (last check timed out)', fa: 'کش قدیمی (تایم‌اوت در بررسی اخیر)', ru: 'Кэш (тайм-аут проверки)' }) : pickLang(lang, { en: 'Cached (last check failed)', fa: 'کش قدیمی (خطا در بررسی اخیر)', ru: 'Кэш (ошибка проверки)' }))}</span>
+            <button class="btn btn-sm btn-ghost" ${isFetchingQuota ? 'disabled' : ''} data-action="refresh-quota" data-profile="${escHtml(p.name)}">${isFetchingQuota ? pickLang(lang, { en: 'Checking...', fa: 'در حال بررسی...', ru: 'Проверка...' }) : pickLang(lang, { en: 'Retry', fa: 'تلاش مجدد', ru: 'Повтор' })}</button>
+          </div>`
+        : '';
+      quotaHtml = `<div class="quota-block">` + staleNote + groupsArr.map((grp) => {
         const b5 = (grp.buckets || []).find((b) => b.window === '5h');
         const bw = (grp.buckets || []).find((b) => b.window === 'weekly');
+        const b5Left = secLeft(b5);
+        const bwLeft = secLeft(bw);
         return `
           <div class="pool-title">${escHtml(grp.name)}</div>
           ${b5 ? `
             <div class="quota-row">
               <div class="quota-meta">
                 <span>${pickLang(lang, { en: '5-Hour Limit', fa: 'سهمیه ۵ ساعته', ru: 'Лимит 5 ч' })}</span>
-                <span dir="ltr"><span class="quota-pct">${b5.remaining_percent ?? '-'}%</span> ${b5.seconds_until_reset != null ? '• ' + fmtCountdown(b5.seconds_until_reset) : ''}${escHtml(burnText)}</span>
+                <span dir="ltr"><span class="quota-pct">${b5.remaining_percent ?? '-'}%</span> ${b5Left != null ? '• ' + fmtCountdown(b5Left) : ''}${escHtml(burnText)}</span>
               </div>
               <div class="bar-bg"><div class="bar-fill ${barClass(b5.remaining_percent)}" style="width:${b5.remaining_percent ?? 0}%"></div></div>
             </div>
@@ -672,7 +791,7 @@ function renderProfiles() {
             <div class="quota-row">
               <div class="quota-meta">
                 <span>${pickLang(lang, { en: 'Weekly Limit', fa: 'سهمیه هفتگی', ru: 'Недельный' })}</span>
-                <span dir="ltr"><span class="quota-pct">${bw.remaining_percent ?? '-'}%</span> ${bw.seconds_until_reset != null ? '• ' + fmtCountdown(bw.seconds_until_reset) : ''}</span>
+                <span dir="ltr"><span class="quota-pct">${bw.remaining_percent ?? '-'}%</span> ${bwLeft != null ? '• ' + fmtCountdown(bwLeft) : ''}</span>
               </div>
               <div class="bar-bg"><div class="bar-fill ${barClass(bw.remaining_percent)}" style="width:${bw.remaining_percent ?? 0}%"></div></div>
             </div>
@@ -682,14 +801,16 @@ function renderProfiles() {
     } else {
       const qErr = q.status === 'not_signed_in'
         ? pickLang(lang, { en: 'CLI not signed in', fa: 'نیازمند لاگین CLI', ru: 'Не выполнен вход в CLI' })
-        : q.status === 'error'
-          ? pickLang(lang, { en: 'Error', fa: 'خطا', ru: 'Ошибка' })
-          : pickLang(lang, { en: 'Not fetched', fa: 'بررسی نشده', ru: 'Не получено' });
+        : q.status === 'timeout'
+          ? pickLang(lang, { en: 'Timed out', fa: 'تایم‌اوت', ru: 'Тайм-аут' })
+          : q.status === 'error'
+            ? pickLang(lang, { en: 'Error', fa: 'خطا', ru: 'Ошибка' })
+            : pickLang(lang, { en: 'Not fetched', fa: 'بررسی نشده', ru: 'Не получено' });
       quotaHtml = `
         <div class="quota-block">
-          <div class="quota-meta">
+          <div class="quota-meta" title="${escHtml(q.error || '')}">
             <span>${pickLang(lang, { en: 'Quota', fa: 'سهمیه', ru: 'Квота' })}: ${escHtml(qErr)}</span>
-            <button class="btn btn-sm btn-ghost" onclick="refreshOneQuota('${escHtml(p.name)}')">${pickLang(lang, { en: 'Check', fa: 'بررسی', ru: 'Проверить' })}</button>
+            <button class="btn btn-sm btn-ghost" ${isFetchingQuota ? 'disabled' : ''} data-action="refresh-quota" data-profile="${escHtml(p.name)}">${isFetchingQuota ? pickLang(lang, { en: 'Checking...', fa: 'در حال بررسی...', ru: 'Проверка...' }) : pickLang(lang, { en: 'Check', fa: 'بررسی', ru: 'Проверить' })}</button>
           </div>
         </div>
       `;
@@ -734,23 +855,23 @@ function renderProfiles() {
 
         <div class="card-actions">
           <div class="launch-group">
-            <button class="btn btn-sm btn-primary" onclick="launchOne('${escHtml(p.name)}', 'app')">${SVG.play} App</button>
-            <button class="btn btn-sm btn-outline" onclick="launchOne('${escHtml(p.name)}', 'ide')">IDE</button>
-            <button class="btn btn-sm btn-outline" onclick="launchOne('${escHtml(p.name)}', 'cli')">${SVG.terminal} CLI</button>
+            <button class="btn btn-sm btn-primary" data-action="launch" data-profile="${escHtml(p.name)}" data-target="app">${SVG.play} App</button>
+            <button class="btn btn-sm btn-outline" data-action="launch" data-profile="${escHtml(p.name)}" data-target="ide">IDE</button>
+            <button class="btn btn-sm btn-outline" data-action="launch" data-profile="${escHtml(p.name)}" data-target="cli">${SVG.terminal} CLI</button>
           </div>
 
           <div class="launch-group">
-            <button class="btn btn-sm btn-ghost" title="${pickLang(lang, { en: 'Refresh quota', fa: 'بروزرسانی سهمیه', ru: 'Обновить квоту' })}" onclick="refreshOneQuota('${escHtml(p.name)}')">${SVG.refresh}</button>
+            <button class="btn btn-sm btn-ghost" ${isFetchingQuota ? 'disabled' : ''} title="${pickLang(lang, { en: 'Refresh quota', fa: 'بروزرسانی سهمیه', ru: 'Обновить квоту' })}" data-action="refresh-quota" data-profile="${escHtml(p.name)}"><span class="${isFetchingQuota ? 'spin' : ''}">${SVG.refresh}</span></button>
             <div class="more-wrap">
-              <button class="btn btn-sm btn-ghost" title="${pickLang(lang, { en: 'More actions', fa: 'عملیات بیشتر', ru: 'Ещё действия' })}" onclick="toggleCardMenu('${escHtml(p.name)}', event)">${SVG.more}</button>
+              <button class="btn btn-sm btn-ghost" title="${pickLang(lang, { en: 'More actions', fa: 'عملیات بیشتر', ru: 'Ещё действия' })}" data-action="toggle-menu" data-profile="${escHtml(p.name)}">${SVG.more}</button>
               <div id="menu-${escHtml(p.name)}" class="dropdown-menu ${openMenuName === p.name ? '' : 'hidden'}">
-                <button class="dropdown-item" onclick="openLoginModal('${escHtml(p.name)}')">${pickLang(lang, { en: 'Connect / Login', fa: 'اتصال و ورود', ru: 'Войти / Подключить' })}</button>
-                <button class="dropdown-item" onclick="openEditMetaModal('${escHtml(p.name)}')">${pickLang(lang, { en: 'Edit Profile & Proxy', fa: 'ویرایش پروفایل و پراکسی', ru: 'Изменить профиль и прокси' })}</button>
-                ${!p.is_default ? `<button class="dropdown-item" onclick="syncSettings('${escHtml(p.name)}')">${pickLang(lang, { en: 'Sync Settings & Skills', fa: 'همگام‌سازی تنظیمات و مهارت‌ها', ru: 'Синхр. настройки и навыки' })}</button>` : ''}
-                ${!p.is_default ? `<button class="dropdown-item" onclick="cloneOne('${escHtml(p.name)}')">${pickLang(lang, { en: 'Clone Profile', fa: 'کلون پروفایل', ru: 'Клонировать профиль' })}</button>` : ''}
-                ${!p.is_default ? `<button class="dropdown-item" onclick="renameOne('${escHtml(p.name)}')">${pickLang(lang, { en: 'Rename Profile', fa: 'تغییر نام پروفایل', ru: 'Переименовать профиль' })}</button>` : ''}
-                ${!p.is_default ? `<button class="dropdown-item" onclick="window.open('/api/profiles/${encodeURIComponent(p.name)}/export')">${pickLang(lang, { en: 'Export .zip', fa: 'خروجی .zip', ru: 'Экспорт .zip' })}</button>` : ''}
-                ${!p.is_default ? `<div class="dropdown-sep"></div><button class="dropdown-item danger" onclick="deleteOne('${escHtml(p.name)}')">${pickLang(lang, { en: 'Delete Profile', fa: 'حذف پروفایل', ru: 'Удалить профиль' })}</button>` : ''}
+                <button class="dropdown-item" data-action="login" data-profile="${escHtml(p.name)}">${pickLang(lang, { en: 'Connect / Login', fa: 'اتصال و ورود', ru: 'Войти / Подключить' })}</button>
+                <button class="dropdown-item" data-action="edit-meta" data-profile="${escHtml(p.name)}">${pickLang(lang, { en: 'Edit Profile & Proxy', fa: 'ویرایش پروفایل و پراکسی', ru: 'Изменить профиль и прокси' })}</button>
+                ${!p.is_default ? `<button class="dropdown-item" data-action="sync-settings" data-profile="${escHtml(p.name)}">${pickLang(lang, { en: 'Sync Settings & Skills', fa: 'همگام‌سازی تنظیمات و مهارت‌ها', ru: 'Синхр. настройки и навыки' })}</button>` : ''}
+                ${!p.is_default ? `<button class="dropdown-item" data-action="clone" data-profile="${escHtml(p.name)}">${pickLang(lang, { en: 'Clone Profile', fa: 'کلون پروفایل', ru: 'Клонировать профиль' })}</button>` : ''}
+                ${!p.is_default ? `<button class="dropdown-item" data-action="rename" data-profile="${escHtml(p.name)}">${pickLang(lang, { en: 'Rename Profile', fa: 'تغییر نام پروفایل', ru: 'Переименовать профиль' })}</button>` : ''}
+                ${!p.is_default ? `<button class="dropdown-item" data-action="export-profile" data-profile="${escHtml(p.name)}">${pickLang(lang, { en: 'Export .zip', fa: 'خروجی .zip', ru: 'Экспорт .zip' })}</button>` : ''}
+                ${!p.is_default ? `<div class="dropdown-sep"></div><button class="dropdown-item danger" data-action="delete-profile" data-profile="${escHtml(p.name)}">${pickLang(lang, { en: 'Delete Profile', fa: 'حذف پروفایل', ru: 'Удалить профиль' })}</button>` : ''}
               </div>
             </div>
           </div>
@@ -758,7 +879,7 @@ function renderProfiles() {
 
         <div class="card-footer">
           <label class="toggle-check">
-            <input type="checkbox" ${inRotation ? 'checked' : ''} onchange="toggleRotation('${escHtml(p.name)}', this.checked)" />
+            <input type="checkbox" ${inRotation ? 'checked' : ''} data-change-action="toggle-rotation" data-profile="${escHtml(p.name)}" />
             <span>${pickLang(lang, { en: 'Active in rotation', fa: 'فعال در چرخش', ru: 'В ротации' })}</span>
           </label>
           <span class="tabular" dir="ltr">${q.fetched_at ? (q.is_due ? pickLang(lang, { en: 'Stale · ', fa: 'قدیمی · ', ru: 'Устар. · ' }) : '') + q.fetched_at.slice(11, 16) + ' UTC' : ''}</span>
@@ -786,16 +907,40 @@ function renderProfiles() {
 }
 
 async function loadProfiles() {
-  try {
-    const data = await api('/api/profiles');
-    stateCache = data;
-    document.getElementById('strategy-select').value = data.strategy || 'best-quota';
-    document.getElementById('target-select').value = data.default_target || 'auto';
-    applyLanguage(data.ui_prefs?.language || 'en');
-    renderSurfaces(data.products);
-    renderRecommendations(data.recommendations);
-    renderProfiles();
-  } catch (e) { toast(e.message, true); }
+  if (profilesFetchPromise) {
+    profilesFetchDirty = true;
+    return profilesFetchPromise;
+  }
+  profilesFetchPromise = (async () => {
+    try {
+      do {
+        profilesFetchDirty = false;
+        const data = await api('/api/profiles');
+        lastSyncAt = Date.now();
+        stateCache = data;
+        const stratEl = document.getElementById('strategy-select');
+        if (stratEl && document.activeElement !== stratEl) {
+          stratEl.value = data.strategy || 'best-quota';
+        }
+        const tgtEl = document.getElementById('target-select');
+        if (tgtEl && document.activeElement !== tgtEl) {
+          tgtEl.value = data.default_target || 'auto';
+        }
+        const nextLang = data.ui_prefs?.language || 'en';
+        if (nextLang !== currentLang) {
+          applyLanguage(nextLang, { skipTabReload: true, skipRender: true });
+        }
+        renderSurfaces(data.products);
+        renderRecommendations(data.recommendations);
+        renderProfiles();
+      } while (profilesFetchDirty);
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      profilesFetchPromise = null;
+    }
+  })();
+  return profilesFetchPromise;
 }
 
 async function loadRecentWorkspaces() {
@@ -852,10 +997,10 @@ async function loadConvos() {
         <td class="tabular">${escHtml(c.size_formatted)}</td>
         <td>
           <div class="table-actions">
-            <button class="btn btn-sm btn-ghost" onclick="previewConvo(${idx})">${pickLang(lang, { en: 'Preview', fa: 'پیش‌نمایش', ru: 'Просмотр' })}</button>
-            <button class="btn btn-sm btn-outline" onclick="openCopyModal(${idx})">${pickLang(lang, { en: 'Copy', fa: 'کپی', ru: 'Копия' })}</button>
-            <button class="btn btn-sm btn-ghost" onclick="window.open('/api/convos/export?profile=${encodeURIComponent(c.profile)}&id=${encodeURIComponent(c.id)}')">Zip</button>
-            <button class="btn btn-sm btn-danger" onclick="deleteConvo(${idx})">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
+            <button class="btn btn-sm btn-ghost" data-action="preview-convo" data-idx="${idx}">${pickLang(lang, { en: 'Preview', fa: 'پیش‌نمایش', ru: 'Просмотр' })}</button>
+            <button class="btn btn-sm btn-outline" data-action="copy-convo" data-idx="${idx}">${pickLang(lang, { en: 'Copy', fa: 'کپی', ru: 'Копия' })}</button>
+            <button class="btn btn-sm btn-ghost" data-action="export-convo" data-profile="${escHtml(c.profile)}" data-convo-id="${escHtml(c.id)}">Zip</button>
+            <button class="btn btn-sm btn-danger" data-action="delete-convo" data-idx="${idx}">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
           </div>
         </td>
       </tr>
@@ -864,6 +1009,8 @@ async function loadConvos() {
 }
 
 async function loadAnalytics() {
+  const btn = document.getElementById('btn-reload-analytics');
+  setBtnBusy(btn, true);
   try {
     const lang = stateCache.ui_prefs?.language || 'en';
     const [stStats, usage] = await Promise.all([api('/api/storage-stats'), api('/api/analytics')]);
@@ -900,26 +1047,33 @@ async function loadAnalytics() {
       const cls = d.count >= 5 ? 'l3' : d.count >= 2 ? 'l2' : 'l1';
       return `<div class="heat-cell ${cls}" title="${escHtml(d.date)}: ${d.count}"></div>`;
     }).join('') || `<div class="subtitle">${pickLang(lang, { en: 'No dated activity found yet.', fa: 'هنوز فعالیتی ثبت نشده است.', ru: 'История активности пока пуста.' })}</div>`;
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 }
 
 async function loadRoutingAndHistory() {
   try {
     const [st, tpls] = await Promise.all([api('/api/state'), api('/api/templates')]);
     const pol = st.routing_policy || {};
-    document.getElementById('pol-threshold').value = pol.threshold_percent ?? 5;
-    document.getElementById('pol-pool-mode').value = pol.pool_mode || 'any';
-    document.getElementById('pol-cache-age').value = pol.max_cache_age_seconds ?? 1800;
-    document.getElementById('pol-auto-refresh').value = pol.auto_refresh_minutes ?? 10;
-    document.getElementById('pol-close-source').checked = Boolean(pol.close_source_on_switch);
-    document.getElementById('pol-notify-low').checked = pol.notify_low_quota !== false;
+    const editingPolicy = Boolean(document.activeElement?.closest('#tab-routing .policy-grid'));
+    if (!policyDirty && !editingPolicy) {
+      document.getElementById('pol-threshold').value = pol.threshold_percent ?? 5;
+      document.getElementById('pol-pool-mode').value = pol.pool_mode || 'any';
+      document.getElementById('pol-cache-age').value = pol.max_cache_age_seconds ?? 1800;
+      document.getElementById('pol-auto-refresh').value = pol.auto_refresh_minutes ?? 10;
+      document.getElementById('pol-close-source').checked = Boolean(pol.close_source_on_switch);
+      document.getElementById('pol-notify-low').checked = pol.notify_low_quota !== false;
+    }
 
     const lang = stateCache.ui_prefs?.language || 'en';
     const bindings = st.workspace_bindings || {};
     document.getElementById('bindings-list').innerHTML = Object.entries(bindings).map(([ws, prof]) => `
       <div class="list-item">
         <span class="mono" dir="ltr">${escHtml(ws)} → <strong>${escHtml(prof)}</strong></span>
-        <button class="btn btn-sm btn-danger" onclick='removeBinding(${JSON.stringify(ws)})'>${pickLang(lang, { en: 'Remove', fa: 'حذف', ru: 'Удалить' })}</button>
+        <button class="btn btn-sm btn-danger" data-action="remove-binding" data-ws="${escHtml(ws)}">${pickLang(lang, { en: 'Remove', fa: 'حذف', ru: 'Удалить' })}</button>
       </div>
     `).join('') || `<div class="subtitle">${pickLang(lang, { en: 'No workspace bindings yet.', fa: 'هنوز هیچ پروژه‌ای متصل نشده است.', ru: 'Привязок пока нет.' })}</div>`;
 
@@ -928,8 +1082,8 @@ async function loadRoutingAndHistory() {
       <div class="list-item">
         <span>${escHtml(t.name)}</span>
         <div class="header-actions">
-          <button class="btn btn-sm btn-outline" onclick="createFromTemplatePrompt('${escHtml(t.name)}')">${pickLang(lang, { en: 'Use', fa: 'استفاده', ru: 'Использовать' })}</button>
-          <button class="btn btn-sm btn-danger" onclick="deleteTemplate('${escHtml(t.name)}')">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
+          <button class="btn btn-sm btn-outline" data-action="use-template" data-template="${escHtml(t.name)}">${pickLang(lang, { en: 'Use', fa: 'استفاده', ru: 'Использовать' })}</button>
+          <button class="btn btn-sm btn-danger" data-action="delete-template" data-template="${escHtml(t.name)}">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
         </div>
       </div>
     `).join('') || `<div class="subtitle">${pickLang(lang, { en: 'No templates saved.', fa: 'هیچ قالبی ذخیره نشده است.', ru: 'Сохранённых шаблонов нет.' })}</div>`;
@@ -952,6 +1106,8 @@ async function loadRoutingAndHistory() {
 }
 
 async function loadDoctor() {
+  const btn = document.getElementById('btn-run-doctor');
+  setBtnBusy(btn, true);
   try {
     const res = await api('/api/doctor');
     document.getElementById('doctor-checks').innerHTML = (res.checks || []).map((c) => `
@@ -961,7 +1117,11 @@ async function loadDoctor() {
       </div>
     `).join('');
     await checkGitHubVersions(false, true);
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 }
 
 async function loadLocalVersionBadge() {
@@ -1015,19 +1175,25 @@ function renderGitHubVersions(data) {
       <td class="tabular">${escHtml((r.published_at || r.commit_date || '-').slice(0, 10))}</td>
       <td class="tabular">${r.stars != null ? Number(r.stars).toLocaleString() : '-'}</td>
       <td>
-        ${!r.isWing ? `<button class="btn btn-sm btn-danger" onclick="removeTrackedRepo('${escHtml(r.repo)}')">Remove</button>` : '<span class="tag">Self</span>'}
+        ${!r.isWing ? `<button class="btn btn-sm btn-danger" data-action="remove-repo" data-repo="${escHtml(r.repo)}">Remove</button>` : '<span class="tag">Self</span>'}
       </td>
     </tr>
   `).join('');
 }
 
 async function checkGitHubVersions(force = false, cacheOnly = false) {
+  const btn = document.getElementById('btn-check-github');
+  if (force) setBtnBusy(btn, true);
   try {
     if (force) toast('Checking GitHub API...');
     const data = await api(`/api/version-check?force=${force ? '1' : '0'}&cache_only=${cacheOnly ? '1' : '0'}`);
     renderGitHubVersions(data);
     if (force) toast('GitHub versions updated');
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    if (force) setBtnBusy(btn, false);
+  }
 }
 
 window.removeTrackedRepo = async (repoSlug) => {
@@ -1046,17 +1212,31 @@ window.launchOne = async (name, target) => {
       method: 'POST', body: JSON.stringify({ target, workspace }),
     });
     toast(`Launched ${name} on ${target.toUpperCase()}`);
-    loadProfiles();
+    await loadProfiles();
   } catch (e) { toast(e.message, true); }
 };
 
 window.refreshOneQuota = async (name) => {
+  if (refreshingProfiles.has(name)) return;
+  refreshingProfiles.add(name);
+  renderProfiles();
   try {
     toast(`Fetching quota for ${name}...`);
-    await api(`/api/profiles/${encodeURIComponent(name)}/quota`, { method: 'POST', body: '{}' });
-    toast(`Updated quota for ${name}`);
-    loadProfiles();
-  } catch (e) { toast(e.message, true); }
+    const res = await api(`/api/profiles/${encodeURIComponent(name)}/quota`, { method: 'POST', body: '{}' });
+    const q = res.quota || {};
+    if (q.status === 'ok') {
+      toast(`Updated quota for ${name}`);
+    } else if (q.status === 'not_signed_in') {
+      toast(`${name}: CLI not signed in`, true);
+    } else {
+      toast(`${name}: ${q.error || q.status || 'Quota check failed'}`, true);
+    }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    refreshingProfiles.delete(name);
+    await loadProfiles();
+  }
 };
 
 window.syncSettings = async (name) => {
@@ -1072,7 +1252,8 @@ window.cloneOne = async (name) => {
   try {
     await api(`/api/profiles/${encodeURIComponent(name)}/clone`, { method: 'POST', body: JSON.stringify({ dest_name: dest.trim() }) });
     toast(`Cloned ${name} -> ${dest}`);
-    loadProfiles();
+    await loadProfiles();
+    if (document.getElementById('tab-analytics')?.classList.contains('active')) await loadAnalytics();
   } catch (e) { toast(e.message, true); }
 };
 
@@ -1082,7 +1263,8 @@ window.renameOne = async (name) => {
   try {
     await api(`/api/profiles/${encodeURIComponent(name)}/rename`, { method: 'POST', body: JSON.stringify({ new_name: newName.trim() }) });
     toast(`Renamed ${name} -> ${newName}`);
-    loadProfiles();
+    await loadProfiles();
+    if (document.getElementById('tab-routing')?.classList.contains('active') || document.getElementById('tab-history')?.classList.contains('active')) await loadRoutingAndHistory();
   } catch (e) { toast(e.message, true); }
 };
 
@@ -1091,7 +1273,8 @@ window.deleteOne = async (name) => {
   try {
     await api(`/api/profiles/${encodeURIComponent(name)}/delete`, { method: 'POST', body: JSON.stringify({ soft_delete: true }) });
     toast(`Moved ${name} to Recovery`);
-    loadProfiles();
+    await loadProfiles();
+    if (document.getElementById('tab-analytics')?.classList.contains('active')) await loadAnalytics();
   } catch (e) { toast(e.message, true); }
 };
 
@@ -1101,7 +1284,11 @@ window.toggleRotation = async (name, enabled) => {
       method: 'PATCH', body: JSON.stringify({ enabled_in_rotation: enabled }),
     });
     toast(`${name} ${enabled ? 'enabled' : 'excluded'} in rotation`);
-  } catch (e) { toast(e.message, true); }
+    await loadProfiles();
+  } catch (e) {
+    toast(e.message, true);
+    await loadProfiles();
+  }
 };
 
 window.openEditMetaModal = (name) => {
@@ -1142,10 +1329,20 @@ window.openEditMetaModal = (name) => {
 };
 
 window.openLoginModal = (name) => {
+  if (activeLoginPollTimer) {
+    clearTimeout(activeLoginPollTimer);
+    activeLoginPollTimer = null;
+  }
   activeLoginProfile = name;
   activeLoginSessionId = null;
   document.getElementById('login-prof-title').textContent = name;
   document.getElementById('nobrowser-box').classList.add('hidden');
+  document.getElementById('login-auth-code').value = '';
+  const banner = document.getElementById('login-status-banner');
+  if (banner) {
+    banner.textContent = '';
+    banner.classList.add('hidden');
+  }
   openModal('modal-login');
 };
 
@@ -1271,30 +1468,59 @@ document.getElementById('btn-view-toggle').addEventListener('click', async () =>
 });
 
 document.getElementById('strategy-select').addEventListener('change', async (e) => {
-  await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ strategy: e.target.value }) });
-  toast(`Default strategy: ${e.target.value}`);
+  const prev = stateCache.strategy || 'best-quota';
+  try {
+    await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ strategy: e.target.value }) });
+    stateCache.strategy = e.target.value;
+    toast(`Default strategy: ${e.target.value}`);
+  } catch (err) {
+    e.target.value = prev;
+    toast(err.message, true);
+  }
 });
 
 document.getElementById('target-select').addEventListener('change', async (e) => {
-  await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ default_target: e.target.value }) });
+  const prev = stateCache.default_target || 'auto';
+  try {
+    await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ default_target: e.target.value }) });
+    stateCache.default_target = e.target.value;
+    toast(`Default target: ${e.target.value.toUpperCase()}`);
+  } catch (err) {
+    e.target.value = prev;
+    toast(err.message, true);
+  }
 });
 
 document.getElementById('btn-refresh-due').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-refresh-due');
+  const lang = stateCache.ui_prefs?.language || 'en';
+  setBtnBusy(btn, true, pickLang(lang, { en: 'Refreshing...', fa: 'در حال رفرش...', ru: 'Обновление...' }));
   try {
     toast('Refreshing due quotas...');
     const res = await api('/api/quota/refresh-due', { method: 'POST', body: '{}' });
     toast(`Refreshed ${res.refreshed_profiles.length} due profile(s)`);
-    loadProfiles();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+    await loadProfiles();
+  }
 });
 
 document.getElementById('btn-refresh-quotas').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-refresh-quotas');
+  const lang = stateCache.ui_prefs?.language || 'en';
+  setBtnBusy(btn, true, pickLang(lang, { en: 'Refreshing...', fa: 'در حال رفرش...', ru: 'Обновление...' }));
   try {
     toast('Refreshing all quotas...');
     await api('/api/quota/refresh-all', { method: 'POST', body: '{}' });
     toast('All quotas updated');
-    loadProfiles();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+    await loadProfiles();
+  }
 });
 
 async function triggerSwitch(strategyOverride = null) {
@@ -1302,14 +1528,21 @@ async function triggerSwitch(strategyOverride = null) {
     const res = await api('/api/switch', {
       method: 'POST',
       body: JSON.stringify({
-        strategy: strategyOverride || document.getElementById('strategy-select').value,
+        strategy: strategyOverride,
+        fallback_strategy: document.getElementById('strategy-select').value,
         target_app: document.getElementById('target-select').value,
         workspace: document.getElementById('global-workspace').value.trim() || null,
         carry_last_convo: document.getElementById('carry-convo-chk').checked,
       }),
     });
     toast(`Switched to ${res.to} (${res.reason})`);
-    loadProfiles();
+    await loadProfiles();
+    if (document.getElementById('tab-history')?.classList.contains('active') || document.getElementById('tab-routing')?.classList.contains('active')) {
+      await loadRoutingAndHistory();
+    }
+    if (document.getElementById('tab-convos')?.classList.contains('active')) {
+      await loadConvos();
+    }
   } catch (e) { toast(e.message, true); }
 }
 
@@ -1322,6 +1555,8 @@ document.getElementById('btn-new-profile').addEventListener('click', async () =>
 });
 
 document.getElementById('btn-confirm-new-profile').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-confirm-new-profile');
+  setBtnBusy(btn, true);
   try {
     await api('/api/profiles', {
       method: 'POST',
@@ -1332,10 +1567,16 @@ document.getElementById('btn-confirm-new-profile').addEventListener('click', asy
         from_template: document.getElementById('new-prof-template').value || null,
       }),
     });
+    document.getElementById('new-prof-name').value = '';
     closeModal('modal-new-profile');
     toast('Profile created');
-    loadProfiles();
-  } catch (e) { toast(e.message, true); }
+    await loadProfiles();
+    if (document.getElementById('tab-analytics')?.classList.contains('active')) await loadAnalytics();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
 
 document.getElementById('btn-import-profile').addEventListener('click', async () => {
@@ -1357,7 +1598,7 @@ document.getElementById('btn-recovery-bin').addEventListener('click', async () =
     document.getElementById('recovery-list').innerHTML = (res.items || []).map((r) => `
       <div class="list-item">
         <span><strong>${escHtml(r.original_name)}</strong> <small>(${escHtml(r.deleted_at)})</small></span>
-        <button class="btn btn-sm btn-primary" onclick="restoreDeleted('${escHtml(r.folder)}')">Restore</button>
+        <button class="btn btn-sm btn-primary" data-action="restore-deleted" data-folder="${escHtml(r.folder)}">Restore</button>
       </div>
     `).join('') || '<div class="subtitle">Recovery bin is empty.</div>';
     openModal('modal-recovery');
@@ -1407,21 +1648,102 @@ document.getElementById('btn-create-shortcut').addEventListener('click', async (
   } catch (e) { toast(e.message, true); }
 });
 
+function setLoginStatusBanner(msg, isError = false) {
+  const banner = document.getElementById('login-status-banner');
+  if (!banner) return;
+  if (!msg) {
+    banner.textContent = '';
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.textContent = msg;
+  banner.style.borderColor = isError ? 'rgba(244, 63, 94, 0.45)' : '';
+  banner.style.color = isError ? '#fda4af' : '';
+  banner.classList.remove('hidden');
+}
+
+async function handleLoginSessionUpdate(sess) {
+  if (!sess) return;
+  if (Array.isArray(sess.logs) && sess.logs.length > 0) {
+    const logsEl = document.getElementById('login-logs');
+    if (logsEl) logsEl.textContent = sess.logs.join('\n');
+  }
+  if (!sess.done) return;
+
+  if (activeLoginPollTimer) {
+    clearTimeout(activeLoginPollTimer);
+    activeLoginPollTimer = null;
+  }
+  const prof = sess.profile || activeLoginProfile;
+  if (sess.success) {
+    toast(`Signed in ${prof}!`);
+    if (activeLoginSessionId === sess.session_id && !document.getElementById('modal-login').classList.contains('hidden')) {
+      closeModal('modal-login');
+    }
+    activeLoginSessionId = null;
+    await loadProfiles();
+    if (prof) {
+      refreshOneQuota(prof);
+    }
+  } else {
+    setLoginStatusBanner('Login did not complete. Check details and try again.', true);
+    toast(`Login failed for ${prof}`, true);
+  }
+}
+
+function watchLoginSession(sid, profile) {
+  if (!sid) return;
+  if (activeLoginPollTimer) clearTimeout(activeLoginPollTimer);
+  const poll = async () => {
+    if (activeLoginSessionId !== sid) return;
+    try {
+      const sess = await api(`/api/login/session/${encodeURIComponent(sid)}`);
+      await handleLoginSessionUpdate(sess);
+      if (!sess.done && activeLoginSessionId === sid) {
+        activeLoginPollTimer = setTimeout(poll, 1200);
+      }
+    } catch {
+      if (activeLoginSessionId === sid) {
+        activeLoginPollTimer = setTimeout(poll, 2000);
+      }
+    }
+  };
+  setLoginStatusBanner(`Waiting for ${profile} Google OAuth login to finish...`);
+  activeLoginPollTimer = setTimeout(poll, 1200);
+}
+
 document.getElementById('btn-login-browser').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-login-browser');
+  setBtnBusy(btn, true);
   try {
-    await api(`/api/profiles/${encodeURIComponent(activeLoginProfile)}/login`, { method: 'POST', body: JSON.stringify({ no_browser: false }) });
+    const res = await api(`/api/profiles/${encodeURIComponent(activeLoginProfile)}/login`, { method: 'POST', body: JSON.stringify({ no_browser: false }) });
+    activeLoginSessionId = res.session_id || null;
     toast(`Browser login opened for ${activeLoginProfile}`);
-  } catch (e) { toast(e.message, true); }
+    if (res.session_id) {
+      watchLoginSession(res.session_id, activeLoginProfile);
+    }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
 
 document.getElementById('btn-login-nobrowser').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-login-nobrowser');
+  setBtnBusy(btn, true);
   try {
     const res = await api(`/api/profiles/${encodeURIComponent(activeLoginProfile)}/login`, { method: 'POST', body: JSON.stringify({ no_browser: true }) });
     activeLoginSessionId = res.session_id;
     document.getElementById('nobrowser-box').classList.remove('hidden');
     document.getElementById('login-auth-url').value = res.auth_url || 'Check logs below...';
     document.getElementById('login-logs').textContent = (res.logs || []).join('\n');
-  } catch (e) { toast(e.message, true); }
+    setLoginStatusBanner('Authorize in browser and paste the code below.');
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
 
 document.getElementById('btn-open-auth-url').addEventListener('click', () => {
@@ -1431,17 +1753,29 @@ document.getElementById('btn-open-auth-url').addEventListener('click', () => {
 
 document.getElementById('btn-submit-auth-code').addEventListener('click', async () => {
   if (!activeLoginSessionId) return;
+  const btn = document.getElementById('btn-submit-auth-code');
+  setBtnBusy(btn, true);
   try {
     const res = await api(`/api/login/session/${activeLoginSessionId}/code`, {
       method: 'POST', body: JSON.stringify({ code: document.getElementById('login-auth-code').value }),
     });
     document.getElementById('login-logs').textContent = (res.logs || []).join('\n');
-    if (res.done && res.ok) {
-      toast(`Signed in ${activeLoginProfile}!`);
-      closeModal('modal-login');
-      loadProfiles();
+    if (res.done) {
+      await handleLoginSessionUpdate({
+        session_id: activeLoginSessionId,
+        profile: activeLoginProfile,
+        done: true,
+        success: Boolean(res.ok),
+        logs: res.logs,
+      });
+    } else {
+      watchLoginSession(activeLoginSessionId, activeLoginProfile);
     }
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
 
 document.getElementById('convo-search').addEventListener('input', loadConvos);
@@ -1494,7 +1828,17 @@ document.getElementById('btn-confirm-copy-convo').addEventListener('click', asyn
 
 document.getElementById('btn-reload-analytics').addEventListener('click', loadAnalytics);
 
+['pol-threshold', 'pol-pool-mode', 'pol-cache-age', 'pol-auto-refresh', 'pol-close-source', 'pol-notify-low'].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', () => { policyDirty = true; });
+    el.addEventListener('change', () => { policyDirty = true; });
+  }
+});
+
 document.getElementById('btn-save-policy').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-save-policy');
+  setBtnBusy(btn, true);
   try {
     await api('/api/settings', {
       method: 'PATCH',
@@ -1509,8 +1853,14 @@ document.getElementById('btn-save-policy').addEventListener('click', async () =>
         },
       }),
     });
+    policyDirty = false;
     toast('Routing policy saved');
-  } catch (e) { toast(e.message, true); }
+    await Promise.all([loadRoutingAndHistory(), loadProfiles()]);
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
 
 document.getElementById('btn-add-binding').addEventListener('click', async () => {
@@ -1545,6 +1895,8 @@ document.getElementById('btn-save-template').addEventListener('click', async () 
 document.getElementById('btn-run-doctor').addEventListener('click', loadDoctor);
 
 document.getElementById('btn-run-diag').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-run-diag');
+  setBtnBusy(btn, true);
   try {
     const px = document.getElementById('diag-proxy-url').value.trim();
     const res = await api(`/api/health?network=1&proxy=${encodeURIComponent(px)}`);
@@ -1558,17 +1910,28 @@ document.getElementById('btn-run-diag').addEventListener('click', async () => {
         </div>
       `),
     ].join('');
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
 
 document.getElementById('btn-install-integrations').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-install-integrations');
+  setBtnBusy(btn, true);
   try {
     const res = await api('/api/integrations/install', { method: 'POST', body: '{}' });
     const box = document.getElementById('integration-output');
     box.classList.remove('hidden');
     box.textContent = JSON.stringify(res, null, 2);
     toast('IDE Extension & MCP Server installed');
-  } catch (e) { toast(e.message, true); }
+    await loadDoctor();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
 
 document.getElementById('btn-show-completion').addEventListener('click', async () => {
@@ -1605,11 +1968,17 @@ document.getElementById('btn-add-tracked-repo').addEventListener('click', async 
 });
 
 document.getElementById('btn-git-pull').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-git-pull');
+  setBtnBusy(btn, true);
   try {
     const res = await api('/api/version-check/update', { method: 'POST', body: '{}' });
     toast(res.output || 'Updated via git pull');
-    checkGitHubVersions(true);
-  } catch (e) { toast(e.message, true); }
+    await Promise.all([checkGitHubVersions(true), loadLocalVersionBadge()]);
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
 
 document.getElementById('btn-open-donate').addEventListener('click', async () => {
@@ -1634,7 +2003,7 @@ document.getElementById('btn-open-donate').addEventListener('click', async () =>
           </div>
           <div class="copy-row" style="align-items:center;">
             <span class="donate-card-num" dir="ltr">${escHtml(formatted)}</span>
-            <button class="btn btn-sm btn-primary" onclick="copyDonateText('${escHtml(digits)}', 'card number')">Copy</button>
+            <button class="btn btn-sm btn-primary" data-action="copy-donate" data-copy-val="${escHtml(digits)}" data-copy-label="card number">Copy</button>
           </div>
         </div>
       `);
@@ -1651,7 +2020,7 @@ document.getElementById('btn-open-donate').addEventListener('click', async () =>
             <div class="quota-meta"><span>${escHtml(cr.label || 'Crypto')}</span></div>
             <div class="copy-row">
               <input type="text" readonly value="${escHtml(cr.address)}" dir="ltr" />
-              <button class="btn btn-sm btn-primary" onclick="copyDonateText('${escHtml(cr.address)}', '${escHtml(cr.label || 'address')}')">Copy</button>
+              <button class="btn btn-sm btn-primary" data-action="copy-donate" data-copy-val="${escHtml(cr.address)}" data-copy-label="${escHtml(cr.label || 'address')}">Copy</button>
             </div>
           </div>
         `);
@@ -1664,6 +2033,8 @@ document.getElementById('btn-open-donate').addEventListener('click', async () =>
 });
 
 async function loadTunnels() {
+  const refBtn = document.getElementById('btn-refresh-tunnels');
+  setBtnBusy(refBtn, true);
   try {
     const data = await api('/api/tunnels');
     stateCache.tunnels = data.tunnels || [];
@@ -1694,6 +2065,7 @@ async function loadTunnels() {
       tbody.innerHTML = (data.tunnels || []).map((t) => {
         const hostText = t.server ? `${t.server}:${t.port || ''}` : t.host ? `${t.host}:${t.port || ''}` : t.wireguard ? `${t.wireguard.server}:${t.wireguard.port}` : (t.url || t.kind);
         const isDef = defId === t.id;
+        const isBusy = busyTunnels.has(t.id);
         const lt = t.last_test;
         const testHtml = lt
           ? (lt.ok ? `<span class="tag running" dir="ltr">${lt.latency_ms ?? '-'}ms${lt.country ? ' · ' + escHtml(lt.country) : ''}${lt.public_ip ? ' · ' + escHtml(lt.public_ip) : ''}</span>` : `<span class="tag bad" title="${escHtml(lt.error || '')}">${pickLang(lang, { en: 'Failed', fa: 'خطا', ru: 'Ошибка' })}</span>`)
@@ -1708,31 +2080,45 @@ async function loadTunnels() {
             <td>${epHtml}</td>
             <td>${testHtml}</td>
             <td>
-              <button class="btn btn-sm ${isDef ? 'btn-primary' : 'btn-ghost'}" onclick="setDefaultTunnel('${isDef ? '' : escHtml(t.id)}')">${isDef ? pickLang(lang, { en: 'Default', fa: 'پیش‌فرض', ru: 'Основной' }) : pickLang(lang, { en: 'Set Default', fa: 'تنظیم پیش‌فرض', ru: 'Сделать осн.' })}</button>
+              <button class="btn btn-sm ${isDef ? 'btn-primary' : 'btn-ghost'}" data-action="set-default-tunnel" data-tunnel-id="${isDef ? '' : escHtml(t.id)}">${isDef ? pickLang(lang, { en: 'Default', fa: 'پیش‌فرض', ru: 'Основной' }) : pickLang(lang, { en: 'Set Default', fa: 'تنظیم پیش‌فرض', ru: 'Сделать осн.' })}</button>
             </td>
             <td>
               <div class="table-actions">
-                <button class="btn btn-sm btn-outline" onclick="toggleTunnel('${escHtml(t.id)}', ${Boolean(t.running)})">${t.running ? pickLang(lang, { en: 'Stop', fa: 'توقف', ru: 'Стоп' }) : pickLang(lang, { en: 'Start', fa: 'شروع', ru: 'Старт' })}</button>
-                <button class="btn btn-sm btn-ghost" onclick="testTunnel('${escHtml(t.id)}')">${pickLang(lang, { en: 'Test', fa: 'تست', ru: 'Тест' })}</button>
-                <button class="btn btn-sm btn-ghost" style="color:var(--rose);" onclick="deleteTunnel('${escHtml(t.id)}')">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
+                <button class="btn btn-sm btn-outline" ${isBusy ? 'disabled' : ''} data-action="toggle-tunnel" data-tunnel-id="${escHtml(t.id)}" data-running="${t.running ? '1' : '0'}">${t.running ? pickLang(lang, { en: 'Stop', fa: 'توقف', ru: 'Стоп' }) : pickLang(lang, { en: 'Start', fa: 'شروع', ru: 'Старт' })}</button>
+                <button class="btn btn-sm btn-ghost" ${isBusy ? 'disabled' : ''} data-action="test-tunnel" data-tunnel-id="${escHtml(t.id)}">${isBusy ? '...' : pickLang(lang, { en: 'Test', fa: 'تست', ru: 'Тест' })}</button>
+                <button class="btn btn-sm btn-ghost" style="color:var(--rose);" ${isBusy ? 'disabled' : ''} data-action="delete-tunnel" data-tunnel-id="${escHtml(t.id)}">${pickLang(lang, { en: 'Delete', fa: 'حذف', ru: 'Удалить' })}</button>
               </div>
             </td>
           </tr>
         `;
       }).join('') || `<tr><td colspan="6" class="subtitle">${pickLang(lang, { en: 'No tunnels imported yet. Paste any proxy URL, V2Ray link, WireGuard .conf, or OpenVPN .ovpn above.', fa: 'هنوز تانلی ثبت نشده است. لینک پروکسی، V2Ray یا فایل WireGuard / OpenVPN را در بالا وارد کنید.', ru: 'Туннели ещё не добавлены. Вставьте ссылку прокси, V2Ray или конфиг WireGuard / OpenVPN выше.' })}</td></tr>`;
     }
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(refBtn, false);
+  }
 }
 
 window.toggleTunnel = async (id, isRunning) => {
+  if (busyTunnels.has(id)) return;
+  busyTunnels.add(id);
+  loadTunnels();
   try {
     const res = await api(`/api/tunnels/${encodeURIComponent(id)}/${isRunning ? 'stop' : 'start'}`, { method: 'POST', body: '{}' });
     toast(isRunning ? 'Tunnel stopped' : `Tunnel started (${res.local_proxy_url || res.mode || 'active'})`);
-    loadTunnels();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    busyTunnels.delete(id);
+    await loadTunnels();
+  }
 };
 
 window.testTunnel = async (id) => {
+  if (busyTunnels.has(id)) return;
+  busyTunnels.add(id);
+  loadTunnels();
   try {
     toast('Testing tunnel connectivity...');
     const res = await api(`/api/tunnels/${encodeURIComponent(id)}/test`, { method: 'POST', body: '{}' });
@@ -1740,7 +2126,8 @@ window.testTunnel = async (id) => {
   } catch (e) {
     toast(e.message, true);
   } finally {
-    loadTunnels();
+    busyTunnels.delete(id);
+    await loadTunnels();
   }
 };
 
@@ -1748,8 +2135,7 @@ window.setDefaultTunnel = async (id) => {
   try {
     await api('/api/tunnels/default', { method: 'POST', body: JSON.stringify({ tunnel_id: id || null }) });
     toast(id ? 'Global default tunnel updated' : 'Global default tunnel cleared');
-    loadTunnels();
-    loadProfiles();
+    await Promise.all([loadTunnels(), loadProfiles()]);
   } catch (e) { toast(e.message, true); }
 };
 
@@ -1758,8 +2144,7 @@ window.deleteTunnel = async (id) => {
   try {
     await api(`/api/tunnels/${encodeURIComponent(id)}/delete`, { method: 'POST', body: '{}' });
     toast('Tunnel deleted');
-    loadTunnels();
-    loadProfiles();
+    await Promise.all([loadTunnels(), loadProfiles()]);
   } catch (e) { toast(e.message, true); }
 };
 
@@ -1784,23 +2169,143 @@ document.getElementById('tunnel-file-input').addEventListener('change', (e) => {
 });
 
 document.getElementById('btn-add-tunnel').addEventListener('click', async () => {
+  const btn = document.getElementById('btn-add-tunnel');
   const raw = document.getElementById('tunnel-raw-input').value.trim();
   const name = document.getElementById('tunnel-name-input').value.trim() || null;
   if (!raw) {
     toast('Paste a link or config first', true);
     return;
   }
+  setBtnBusy(btn, true);
   try {
     const res = await api('/api/tunnels', { method: 'POST', body: JSON.stringify({ raw, name }) });
     document.getElementById('tunnel-raw-input').value = '';
     document.getElementById('tunnel-name-input').value = '';
     toast(`Imported tunnel: ${res.tunnel?.name || res.id}`);
-    loadTunnels();
-    loadProfiles();
-  } catch (e) { toast(e.message, true); }
+    await Promise.all([loadTunnels(), loadProfiles()]);
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    setBtnBusy(btn, false);
+  }
 });
+
+function reloadUiSafely() {
+  if (!document.querySelector('.modal:not(.hidden)')) {
+    window.location.reload();
+  } else {
+    pendingUiReload = true;
+    toast('App updated — closing this dialog will reload the UI');
+  }
+}
+
+function scheduleSync(scopes = ['profiles']) {
+  for (const sc of scopes) pendingScopes.add(sc);
+  if (syncTimer) return;
+  syncTimer = setTimeout(async () => {
+    syncTimer = null;
+    const batch = new Set(pendingScopes);
+    pendingScopes.clear();
+
+    if (batch.has('ui')) {
+      reloadUiSafely();
+      return;
+    }
+
+    const tasks = [];
+    if (batch.has('profiles')) {
+      tasks.push(loadProfiles());
+    }
+    if (batch.has('tunnels') && document.getElementById('tab-tunnels')?.classList.contains('active')) {
+      tasks.push(loadTunnels());
+    }
+    if (batch.has('convos') && document.getElementById('tab-convos')?.classList.contains('active')) {
+      tasks.push(loadConvos());
+    }
+    if (batch.has('analytics') && document.getElementById('tab-analytics')?.classList.contains('active')) {
+      tasks.push(loadAnalytics());
+    }
+    if ((batch.has('routing') || batch.has('history')) && (document.getElementById('tab-routing')?.classList.contains('active') || document.getElementById('tab-history')?.classList.contains('active'))) {
+      tasks.push(loadRoutingAndHistory());
+    }
+    if (batch.has('doctor') && document.getElementById('tab-doctor')?.classList.contains('active')) {
+      tasks.push(loadDoctor());
+    }
+    await Promise.allSettled(tasks);
+  }, 150);
+}
+
+function initLiveSync() {
+  if (typeof EventSource === 'undefined') return;
+  if (liveSource) {
+    try { liveSource.close(); } catch {}
+  }
+  const es = new EventSource('/api/events');
+  liveSource = es;
+
+  es.addEventListener('hello', (ev) => {
+    try {
+      const info = JSON.parse(ev.data || '{}');
+      const restarted = liveBootId && info.boot_id && info.boot_id !== liveBootId;
+      const uiChanged = liveUiHash && info.ui_hash && info.ui_hash !== liveUiHash;
+      liveBootId = info.boot_id || liveBootId;
+      liveUiHash = info.ui_hash || liveUiHash;
+      if (uiChanged) {
+        reloadUiSafely();
+        return;
+      }
+      if (restarted) {
+        scheduleSync(['profiles', 'tunnels', 'convos', 'analytics', 'routing', 'history', 'doctor']);
+      }
+    } catch {}
+  });
+
+  es.addEventListener('update', (ev) => {
+    try {
+      const msg = JSON.parse(ev.data || '{}');
+      const scopes = Array.isArray(msg.scopes) ? msg.scopes : ['profiles'];
+      if (scopes.includes('ui') && msg.ui_hash && msg.ui_hash !== liveUiHash) {
+        liveUiHash = msg.ui_hash;
+        reloadUiSafely();
+        return;
+      }
+      if (scopes.includes('login') && msg.session && msg.session.session_id === activeLoginSessionId) {
+        handleLoginSessionUpdate(msg.session);
+      }
+      scheduleSync(scopes);
+    } catch {}
+  });
+
+  es.onerror = () => {
+    if (es.readyState === EventSource.CLOSED) {
+      setTimeout(() => {
+        if (liveSource === es) initLiveSync();
+      }, 3000);
+    }
+  };
+}
+
+window.addEventListener('focus', () => {
+  if (Date.now() - lastSyncAt > 2500) {
+    scheduleSync(['profiles', 'tunnels', 'convos', 'analytics', 'routing', 'history']);
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - lastSyncAt > 2500) {
+    scheduleSync(['profiles', 'tunnels', 'convos', 'analytics', 'routing', 'history']);
+  }
+});
+
+setInterval(() => {
+  if (document.hidden) return;
+  if (document.getElementById('tab-profiles')?.classList.contains('active')) {
+    renderProfiles();
+  }
+}, 30000);
 
 loadProfiles();
 loadRecentWorkspaces();
 loadHealth();
 loadLocalVersionBadge();
+initLiveSync();

@@ -13,7 +13,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from .paths import (
     discover_products,
@@ -34,6 +34,36 @@ TOKEN_FILENAMES = (
 
 _LOGIN_SESSIONS: Dict[str, Dict[str, Any]] = {}
 _LOGIN_LOCK = threading.Lock()
+_LOGIN_LISTENERS: list[Callable[[Dict[str, Any]], None]] = []
+
+
+def register_login_listener(cb: Callable[[Dict[str, Any]], None]) -> None:
+    with _LOGIN_LOCK:
+        if cb not in _LOGIN_LISTENERS:
+            _LOGIN_LISTENERS.append(cb)
+
+
+def unregister_login_listener(cb: Callable[[Dict[str, Any]], None]) -> None:
+    with _LOGIN_LOCK:
+        if cb in _LOGIN_LISTENERS:
+            _LOGIN_LISTENERS.remove(cb)
+
+
+def _notify_login_listeners(session: Dict[str, Any]) -> None:
+    with _LOGIN_LOCK:
+        cbs = list(_LOGIN_LISTENERS)
+    snapshot = {
+        "session_id": session["id"],
+        "profile": session["profile"],
+        "mode": session.get("mode", "no-browser"),
+        "done": session["done"],
+        "success": session["success"],
+    }
+    for cb in cbs:
+        try:
+            cb(snapshot)
+        except Exception:
+            pass
 
 
 def _popen_hidden_flags() -> int:
@@ -178,7 +208,7 @@ def get_profile_email(profile_name: str) -> str:
         if not db.exists():
             continue
         try:
-            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            conn = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True)
             row = conn.execute(
                 "SELECT value FROM ItemTable WHERE key='antigravityUnifiedStateSync.userStatus'"
             ).fetchone()
@@ -211,7 +241,7 @@ def migrate_legacy_state_vscdb_token(profile_name: str) -> bool:
         if not db.exists():
             continue
         try:
-            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            conn = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True)
             row = conn.execute(
                 "SELECT value FROM ItemTable WHERE key='antigravityUnifiedStateSync.oauthToken'"
             ).fetchone()
@@ -344,8 +374,37 @@ def start_cli_login(profile_name: str, no_browser: bool = False) -> Dict[str, An
     flags = _popen_hidden_flags()
 
     if not no_browser:
-        subprocess.Popen([agy, "login"], env=env, creationflags=flags)
-        return {"ok": True, "mode": "browser", "message": "Browser OAuth flow started for profile."}
+        sid = str(uuid.uuid4())[:8]
+        proc = subprocess.Popen([agy, "login"], env=env, creationflags=flags)
+        session: Dict[str, Any] = {
+            "id": sid,
+            "profile": profile_name,
+            "mode": "browser",
+            "proc": proc,
+            "url": None,
+            "logs": ["Browser OAuth flow started."],
+            "done": False,
+            "success": False,
+        }
+        with _LOGIN_LOCK:
+            _LOGIN_SESSIONS[sid] = session
+
+        def _wait_browser():
+            rc = proc.wait()
+            session["done"] = True
+            session["success"] = rc == 0
+            session["logs"].append(
+                "Browser login completed successfully." if rc == 0 else f"Browser login exited with code {rc}."
+            )
+            _notify_login_listeners(session)
+
+        threading.Thread(target=_wait_browser, daemon=True).start()
+        return {
+            "ok": True,
+            "mode": "browser",
+            "session_id": sid,
+            "message": "Browser OAuth flow started for profile.",
+        }
 
     sid = str(uuid.uuid4())[:8]
     proc = subprocess.Popen(
@@ -359,15 +418,18 @@ def start_cli_login(profile_name: str, no_browser: bool = False) -> Dict[str, An
         creationflags=flags,
     )
 
-    session: Dict[str, Any] = {
+    session = {
         "id": sid,
         "profile": profile_name,
+        "mode": "no-browser",
         "proc": proc,
         "url": None,
         "logs": [],
         "done": False,
         "success": False,
     }
+    with _LOGIN_LOCK:
+        _LOGIN_SESSIONS[sid] = session
 
     def _reader():
         assert proc.stdout is not None
@@ -381,15 +443,13 @@ def start_cli_login(profile_name: str, no_browser: bool = False) -> Dict[str, An
         rc = proc.wait()
         session["done"] = True
         session["success"] = rc == 0
+        _notify_login_listeners(session)
 
     threading.Thread(target=_reader, daemon=True).start()
     for _ in range(30):
         if session["url"] or session["done"]:
             break
         threading.Event().wait(0.1)
-
-    with _LOGIN_LOCK:
-        _LOGIN_SESSIONS[sid] = session
 
     return {
         "ok": True,
@@ -437,6 +497,7 @@ def get_cli_login_session(session_id: str) -> Optional[Dict[str, Any]]:
         return {
             "session_id": session["id"],
             "profile": session["profile"],
+            "mode": session.get("mode", "no-browser"),
             "auth_url": session["url"],
             "done": session["done"],
             "success": session["success"],

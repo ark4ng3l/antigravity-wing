@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import socket
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -89,11 +91,14 @@ def _score_family(profile: Dict[str, Any], pattern: str, threshold: float = 5.0)
     return (1 if best_5h > threshold else 0, best_5h, best_wk, int(profile["meta"].get("priority", 10)))
 
 
-def get_recommendations() -> Dict[str, Any]:
-    state = load_state()
+def get_recommendations(
+    profiles: Optional[List[Dict[str, Any]]] = None,
+    state: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    state = state if state is not None else load_state()
     policy = state.get("routing_policy") or {}
     threshold = float(policy.get("threshold_percent", 5.0))
-    profiles = list_profiles_detailed(include_sizes=False)
+    profiles = profiles if profiles is not None else list_profiles_detailed(include_sizes=False, state=state)
     eligible = [
         p for p in profiles
         if p["meta"].get("enabled_in_rotation", True) and not _is_in_cooldown(p["meta"])
@@ -117,23 +122,39 @@ def _score_earliest_reset(profile: Dict[str, Any]) -> tuple:
     return (r5,)
 
 
+def _resolve_workspace_binding(workspace: str, bindings: Dict[str, str], profiles: List[Dict[str, Any]]) -> Optional[str]:
+    if not workspace or not bindings:
+        return None
+    raw_ws = str(Path(workspace)).rstrip("\\/")
+    norm_ws = raw_ws.lower() if os.name == "nt" else raw_ws
+    valid_names = {p["name"] for p in profiles if p.get("meta", {}).get("enabled_in_rotation", True)}
+
+    bound = bindings.get(workspace) or bindings.get(raw_ws) or bindings.get(raw_ws.lower())
+    if not bound:
+        for k, v in bindings.items():
+            kn = str(Path(k)).rstrip("\\/")
+            if (kn.lower() if os.name == "nt" else kn) == norm_ws:
+                bound = v
+                break
+    return bound if bound in valid_names else None
+
+
 def pick_next_profile(
     strategy: Optional[str] = None,
     workspace: Optional[str] = None,
     exclude_profile: Optional[str] = None,
+    fallback_strategy: Optional[str] = None,
 ) -> Dict[str, Any]:
     state = load_state()
     policy = state.get("routing_policy") or {}
-    chosen_strategy = strategy or state.get("strategy", "best-quota")
+    chosen_strategy = strategy or fallback_strategy or state.get("strategy", "best-quota")
+    profiles = list_profiles_detailed(include_sizes=False, state=state)
 
     if workspace and strategy is None:
-        raw_ws = str(Path(workspace))
-        bindings = state.get("workspace_bindings") or {}
-        bound = bindings.get(raw_ws) or bindings.get(raw_ws.lower())
+        bound = _resolve_workspace_binding(workspace, state.get("workspace_bindings") or {}, profiles)
         if bound:
             return {"profile": bound, "reason": "workspace-binding"}
 
-    profiles = list_profiles_detailed(include_sizes=False)
     candidates = [
         p for p in profiles
         if p["meta"].get("enabled_in_rotation", True)
@@ -171,13 +192,19 @@ def switch_profile(
     carry_last_convo: bool = False,
     source_profile: Optional[str] = None,
     close_source: Optional[bool] = None,
+    fallback_strategy: Optional[str] = None,
 ) -> Dict[str, Any]:
     state = load_state()
     src = source_profile or state.get("last_active_profile")
     should_close = bool((state.get("routing_policy") or {}).get("close_source_on_switch", False)) if close_source is None else close_source
 
     if not target_profile:
-        pick = pick_next_profile(strategy=strategy, workspace=workspace, exclude_profile=src)
+        pick = pick_next_profile(
+            strategy=strategy,
+            workspace=workspace,
+            exclude_profile=src,
+            fallback_strategy=fallback_strategy,
+        )
         dest = pick["profile"]
         reason = pick["reason"]
     else:
@@ -225,8 +252,50 @@ def switch_profile(
     }
 
 
+def _connect_via_proxy(proxy_url: str, host: str, port: int, timeout: float) -> None:
+    u = urllib.parse.urlparse(proxy_url.strip())
+    scheme = (u.scheme or "").lower()
+    px_host = u.hostname
+    if not px_host:
+        raise ValueError("Invalid proxy URL: missing host")
+    if scheme.startswith("socks"):
+        from .tunnels import _socks5_connect
+        px_port = u.port or 1080
+        sock = _socks5_connect(
+            px_host,
+            px_port,
+            host,
+            port,
+            username=urllib.parse.unquote(u.username) if u.username else None,
+            password=urllib.parse.unquote(u.password) if u.password else None,
+            timeout=timeout,
+        )
+        sock.close()
+        return
+
+    px_port = u.port or (443 if scheme == "https" else 8080)
+    with socket.create_connection((px_host, px_port), timeout=timeout) as sock:
+        sock.settimeout(timeout)
+        headers = [f"CONNECT {host}:{port} HTTP/1.1", f"Host: {host}:{port}"]
+        if u.username is not None:
+            cred = f"{urllib.parse.unquote(u.username)}:{urllib.parse.unquote(u.password or '')}".encode("utf-8")
+            headers.append("Proxy-Authorization: Basic " + base64.b64encode(cred).decode("ascii"))
+        req = "\r\n".join(headers) + "\r\n\r\n"
+        sock.sendall(req.encode("latin-1"))
+        buf = b""
+        while b"\r\n\r\n" not in buf and len(buf) < 8192:
+            chunk = sock.recv(1024)
+            if not chunk:
+                break
+            buf += chunk
+        status_line = buf.split(b"\r\n", 1)[0].decode("latin-1", errors="ignore")
+        parts = status_line.split()
+        if len(parts) < 2 or not parts[1].startswith("2"):
+            raise ConnectionError(f"Proxy CONNECT failed: {status_line or 'empty response'}")
+
+
 def check_network_preflight(proxy_url: Optional[str] = None, timeout: float = 4.0) -> Dict[str, Any]:
-    """Test connectivity and latency to Google OAuth / AI endpoints (optionally via standard HTTP proxy)."""
+    """Test connectivity and latency to Google OAuth / AI endpoints (optionally via HTTP/SOCKS proxy)."""
     targets = [
         ("accounts.google.com", 443),
         ("oauth2.googleapis.com", 443),
@@ -234,25 +303,29 @@ def check_network_preflight(proxy_url: Optional[str] = None, timeout: float = 4.
     ]
     endpoints = []
     reachable = True
+    clean_proxy = proxy_url.strip() if proxy_url and proxy_url.strip() else None
 
     for host, port in targets:
         t0 = time.perf_counter()
         try:
-            with socket.create_connection((host, port), timeout=timeout):
-                ms = int((time.perf_counter() - t0) * 1000)
-                endpoints.append({"host": host, "ok": True, "latency_ms": ms})
+            if clean_proxy:
+                _connect_via_proxy(clean_proxy, host, port, timeout=timeout)
+            else:
+                with socket.create_connection((host, port), timeout=timeout):
+                    pass
+            ms = int((time.perf_counter() - t0) * 1000)
+            endpoints.append({"host": host, "ok": True, "latency_ms": ms})
         except Exception as exc:
             reachable = False
             endpoints.append({"host": host, "ok": False, "error": str(exc)})
 
     public_ip = None
     country = None
+    handlers = []
+    if clean_proxy:
+        handlers.append(urllib.request.ProxyHandler({"http": clean_proxy, "https": clean_proxy}))
+    opener = urllib.request.build_opener(*handlers)
     try:
-        handlers = []
-        if proxy_url and proxy_url.strip():
-            px = proxy_url.strip()
-            handlers.append(urllib.request.ProxyHandler({"http": px, "https": px}))
-        opener = urllib.request.build_opener(*handlers)
         req = urllib.request.Request("https://ipapi.co/json/", headers={"User-Agent": "AntigravityWing/0.1"})
         with opener.open(req, timeout=timeout) as resp:
             info = json.loads(resp.read().decode("utf-8"))
@@ -261,14 +334,14 @@ def check_network_preflight(proxy_url: Optional[str] = None, timeout: float = 4.
     except Exception:
         try:
             req = urllib.request.Request("https://api.ipify.org?format=json", headers={"User-Agent": "AntigravityWing/0.1"})
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with opener.open(req, timeout=timeout) as resp:
                 public_ip = json.loads(resp.read().decode("utf-8")).get("ip")
         except Exception:
             pass
 
     return {
         "reachable": reachable,
-        "proxy_tested": proxy_url or None,
+        "proxy_tested": clean_proxy,
         "endpoints": endpoints,
         "public_ip": public_ip,
         "country": country,

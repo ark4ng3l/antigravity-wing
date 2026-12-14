@@ -83,6 +83,15 @@ def validate_profile_name(name: str) -> bool:
     return bool(name and re.match(r"^[a-zA-Z0-9][a-zA-Z0-9-]*$", name))
 
 
+def require_valid_profile_name(name: str, allow_default: bool = True) -> str:
+    """Validate a profile name to prevent path traversal into parent directories."""
+    if allow_default and is_default_profile(name):
+        return name
+    if not validate_profile_name(name):
+        raise ValueError(f"Invalid profile name: {name!r}")
+    return name
+
+
 def _first_existing(candidates: list[Path], require_exec: bool = False) -> Optional[Path]:
     for c in candidates:
         try:

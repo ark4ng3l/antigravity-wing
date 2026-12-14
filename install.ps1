@@ -31,6 +31,12 @@ param([Parameter(ValueFromRemainingArguments=`$true)][string[]]`$ArgsList)
 & python "$InstallDir\wing.py" @ArgsList
 "@ | Set-Content -Path $ShimPath -Encoding UTF8
 
+$CmdShimPath = Join-Path $BinDir "wing.cmd"
+@"
+@echo off
+python "$InstallDir\wing.py" %*
+"@ | Set-Content -Path $CmdShimPath -Encoding ASCII
+
 $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if ($UserPath -notlike "*$BinDir*") {
     [Environment]::SetEnvironmentVariable("Path", "$UserPath;$BinDir", "User")

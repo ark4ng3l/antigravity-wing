@@ -29,6 +29,7 @@ from .paths import (
     get_recovery_dir,
     get_templates_dir,
     is_default_profile,
+    require_valid_profile_name,
     validate_profile_name,
 )
 from .quota import get_cached_quota
@@ -37,6 +38,10 @@ from .state import load_state, update_state
 ROOT_DIR = Path(__file__).resolve().parent.parent
 _DEFAULT_CLI_EMAIL_CACHE: Dict[str, Any] = {"ts": 0.0, "email": ""}
 _DEFAULT_TOP_LEVEL_EXES = {"antigravity.exe", "antigravity", "antigravity ide.exe", "antigravity-ide", "agy.exe", "agy"}
+
+
+def invalidate_default_email_cache() -> None:
+    _DEFAULT_CLI_EMAIL_CACHE.update({"ts": 0.0, "email": ""})
 
 
 def _ps_quote(val: str) -> str:
@@ -241,6 +246,7 @@ def _get_running_processes_map() -> List[Dict[str, Any]]:
 
 
 def get_profile_process_ids(profile_name: str) -> List[int]:
+    require_valid_profile_name(profile_name, allow_default=True)
     pdir = get_profile_dir(profile_name)
     is_def = is_default_profile(profile_name)
     p_norm = str(pdir).lower()
@@ -303,15 +309,17 @@ def classify_profile_health(profile: Dict[str, Any], max_cache_age: int = 1800) 
             pass
     q = profile.get("quota") or {}
     st = q.get("status")
-    if st in ("not_signed_in", "error"):
+    if st == "not_signed_in":
+        return "needs_attention"
+    if st == "error" and not q.get("stale_from_error"):
         return "needs_attention"
     if st != "ok" or q.get("is_due"):
         return "stale"
     return "healthy"
 
 
-def list_profiles_detailed(include_sizes: bool = False) -> List[Dict[str, Any]]:
-    state = load_state()
+def list_profiles_detailed(include_sizes: bool = False, state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    state = state if state is not None else load_state()
     meta_map = state.get("profiles_meta", {})
     max_age = int((state.get("routing_policy") or {}).get("max_cache_age_seconds", 1800))
     procs = _get_running_processes_map()
@@ -325,7 +333,8 @@ def list_profiles_detailed(include_sizes: bool = False) -> List[Dict[str, Any]]:
         email = get_profile_email(name)
         if not email and is_def:
             now_mono = time.monotonic()
-            if (now_mono - _DEFAULT_CLI_EMAIL_CACHE["ts"]) > 120.0:
+            ttl = 120.0 if _DEFAULT_CLI_EMAIL_CACHE["email"] else 10.0
+            if (now_mono - _DEFAULT_CLI_EMAIL_CACHE["ts"]) > ttl:
                 cli_stat = check_cli_auth_status(name, timeout=2)
                 _DEFAULT_CLI_EMAIL_CACHE.update({"ts": now_mono, "email": cli_stat.get("email") or ""})
             email = _DEFAULT_CLI_EMAIL_CACHE["email"]
@@ -353,7 +362,7 @@ def list_profiles_detailed(include_sizes: bool = False) -> List[Dict[str, Any]]:
             **(meta_map.get(name) or {}),
         }
 
-        quota = get_cached_quota(name)
+        quota = get_cached_quota(name, state=state)
         convo_count = len(list_conversations(name))
         size_bytes = get_folder_size_bytes(pdir) if (include_sizes and not is_def) else None
 
@@ -537,6 +546,7 @@ def create_profile(
 
 
 def clone_profile(src_name: str, dest_name: str) -> Dict[str, Any]:
+    require_valid_profile_name(src_name, allow_default=False)
     if not validate_profile_name(dest_name):
         raise ValueError("Invalid destination profile name.")
     src_dir = get_profile_dir(src_name)
@@ -553,6 +563,7 @@ def clone_profile(src_name: str, dest_name: str) -> Dict[str, Any]:
 def rename_profile(old_name: str, new_name: str, force_unlock: bool = True) -> Dict[str, Any]:
     if is_default_profile(old_name) or is_default_profile(new_name):
         raise ValueError("Cannot rename the Default system profile.")
+    require_valid_profile_name(old_name, allow_default=False)
     if not validate_profile_name(new_name):
         raise ValueError("Invalid new profile name.")
     old_dir = get_profile_dir(old_name)
@@ -587,6 +598,7 @@ def rename_profile(old_name: str, new_name: str, force_unlock: bool = True) -> D
 def delete_profile(name: str, force_unlock: bool = True, soft_delete: bool = True) -> Dict[str, Any]:
     if is_default_profile(name):
         raise ValueError("Cannot delete the Default system profile.")
+    require_valid_profile_name(name, allow_default=False)
     pdir = get_profile_dir(name)
     if not pdir.exists():
         raise FileNotFoundError(f"Profile '{name}' not found.")
@@ -647,6 +659,7 @@ def restore_recovery_profile(folder_name: str, new_name: Optional[str] = None) -
 def sync_settings_from_default(target_profile: str, include_skills: bool = True) -> Dict[str, Any]:
     if is_default_profile(target_profile):
         raise ValueError("Target cannot be Default profile.")
+    require_valid_profile_name(target_profile, allow_default=False)
     pdir = get_profile_dir(target_profile)
     if not pdir.exists():
         raise FileNotFoundError(f"Profile '{target_profile}' does not exist.")
@@ -736,6 +749,7 @@ def launch_profile(
     workspace: Optional[str] = None,
     extra_args: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
+    require_valid_profile_name(profile_name, allow_default=True)
     plat = get_platform()
     products = discover_products()
     if target == "auto":
@@ -798,7 +812,9 @@ def launch_profile(
     if workspace and Path(workspace).exists():
         forward_args.append(workspace)
     if env.get("HTTPS_PROXY"):
-        forward_args.append(f"--proxy-server={env['HTTPS_PROXY']}")
+        pu = urllib.parse.urlparse(env["HTTPS_PROXY"])
+        safe_px = f"{pu.scheme}://{pu.hostname}:{pu.port}" if pu.hostname and pu.port else env["HTTPS_PROXY"]
+        forward_args.append(f"--proxy-server={safe_px}")
     if extra_args:
         forward_args.extend(extra_args)
 
@@ -822,6 +838,7 @@ def save_template(profile_name: str, template_name: str) -> Dict[str, Any]:
         raise ValueError("Invalid template name.")
     if is_default_profile(profile_name):
         raise ValueError("Create a custom profile first before saving as a template.")
+    require_valid_profile_name(profile_name, allow_default=False)
     pdir = get_profile_dir(profile_name)
     if not pdir.exists():
         raise FileNotFoundError(f"Profile '{profile_name}' not found.")
@@ -850,6 +867,7 @@ def delete_template(template_name: str) -> Dict[str, Any]:
 def export_profile_zip(profile_name: str, output_zip: Path) -> Path:
     if is_default_profile(profile_name):
         raise ValueError("Cannot export Default profile directly.")
+    require_valid_profile_name(profile_name, allow_default=False)
     pdir = get_profile_dir(profile_name)
     if not pdir.exists():
         raise FileNotFoundError(f"Profile '{profile_name}' not found.")

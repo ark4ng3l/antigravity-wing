@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import atexit
 import base64
+from collections import deque
 import json
 import os
 import re
@@ -242,7 +243,8 @@ def _handle_bridge_client(client: socket.socket, socks_cfg: Dict[str, Any]) -> N
             path_q = parsed.path or "/"
             if parsed.query:
                 path_q += "?" + parsed.query
-            rebuilt = f"{method} {path_q} {version}\r\n" + "\r\n".join(lines[1:]) + "\r\n\r\n"
+            fwd_headers = [h for h in lines[1:] if not h.lower().startswith("proxy-connection:")]
+            rebuilt = f"{method} {path_q} {version}\r\n" + "\r\n".join(fwd_headers) + "\r\n\r\n"
             remote.sendall(rebuilt.encode("latin-1") + rest)
             _pipe_sockets(client, remote)
     except Exception:
@@ -519,6 +521,23 @@ def parse_tunnel_input(raw_input: str, name: Optional[str] = None) -> Dict[str, 
     raise ValueError("Unsupported config format. Supported: http/socks5 URL, vless://, vmess://, trojan://, ss://, WireGuard .conf, OpenVPN .ovpn, or JSON.")
 
 
+def _vmess_tls_enabled(vm: Dict[str, Any]) -> bool:
+    return str(vm.get("tls") or "").strip().lower() in ("tls", "1", "true", "yes")
+
+
+def _build_sing_box_transport(net: str, params: Dict[str, Any], fallback_host: str) -> Optional[Dict[str, Any]]:
+    kind = (net or "tcp").strip().lower()
+    if kind == "ws":
+        return {
+            "type": "ws",
+            "path": params.get("path") or "/",
+            "headers": {"Host": params.get("host") or fallback_host},
+        }
+    if kind == "grpc":
+        return {"type": "grpc", "service_name": params.get("serviceName") or ""}
+    return None
+
+
 def _build_sing_box_config(tunnel: Dict[str, Any], local_port: int) -> Dict[str, Any]:
     kind = tunnel["kind"]
     outbound: Dict[str, Any]
@@ -558,11 +577,9 @@ def _build_sing_box_config(tunnel: Dict[str, Any], local_port: int) -> Dict[str,
             if sec == "reality":
                 tls_obj["reality"] = {"enabled": True, "public_key": p.get("pbk", ""), "short_id": p.get("sid", "")}
             outbound["tls"] = tls_obj
-        net = (p.get("type") or "tcp").lower()
-        if net == "ws":
-            outbound["transport"] = {"type": "ws", "path": p.get("path") or "/", "headers": {"Host": p.get("host") or tunnel["server"]}}
-        elif net == "grpc":
-            outbound["transport"] = {"type": "grpc", "service_name": p.get("serviceName") or ""}
+        tr = _build_sing_box_transport(p.get("type") or "tcp", p, tunnel["server"])
+        if tr:
+            outbound["transport"] = tr
     elif kind == "vmess":
         vm = tunnel["vmess"]
         outbound = {
@@ -574,20 +591,27 @@ def _build_sing_box_config(tunnel: Dict[str, Any], local_port: int) -> Dict[str,
             "security": vm.get("scy") or "auto",
             "alter_id": int(vm.get("aid") or 0),
         }
-        if str(vm.get("tls") or "").lower() == "tls":
+        if _vmess_tls_enabled(vm):
             outbound["tls"] = {"enabled": True, "server_name": vm.get("sni") or vm.get("host") or vm.get("add", "")}
-        if (vm.get("net") or "").lower() == "ws":
-            outbound["transport"] = {"type": "ws", "path": vm.get("path") or "/", "headers": {"Host": vm.get("host") or vm.get("add", "")}}
+        tr = _build_sing_box_transport(vm.get("net") or "tcp", vm, vm.get("add", ""))
+        if tr:
+            outbound["transport"] = tr
     elif kind == "trojan":
         p = tunnel.get("params") or {}
+        tls_obj = {"enabled": True, "server_name": p.get("sni") or tunnel["server"]}
+        if p.get("fp"):
+            tls_obj["utls"] = {"enabled": True, "fingerprint": p["fp"]}
         outbound = {
             "type": "trojan",
             "tag": "proxy",
             "server": tunnel["server"],
             "server_port": int(tunnel["port"]),
             "password": tunnel["password"],
-            "tls": {"enabled": True, "server_name": p.get("sni") or tunnel["server"]},
+            "tls": tls_obj,
         }
+        tr = _build_sing_box_transport(p.get("type") or "tcp", p, tunnel["server"])
+        if tr:
+            outbound["transport"] = tr
     elif kind == "shadowsocks":
         outbound = {
             "type": "shadowsocks",
@@ -644,7 +668,7 @@ def _build_xray_config(tunnel: Dict[str, Any], local_port: int) -> Dict[str, Any
         }
     elif kind == "vmess":
         vm = tunnel["vmess"]
-        stream = {"network": vm.get("net") or "tcp", "security": "tls" if str(vm.get("tls") or "").lower() == "tls" else "none"}
+        stream = {"network": vm.get("net") or "tcp", "security": "tls" if _vmess_tls_enabled(vm) else "none"}
         if stream["security"] == "tls":
             stream["tlsSettings"] = {"serverName": vm.get("sni") or vm.get("host") or vm.get("add", "")}
         if stream["network"] == "ws":
@@ -656,10 +680,19 @@ def _build_xray_config(tunnel: Dict[str, Any], local_port: int) -> Dict[str, Any
         }
     elif kind == "trojan":
         p = tunnel.get("params") or {}
+        net = (p.get("type") or "tcp").lower()
+        tls_settings: Dict[str, Any] = {"serverName": p.get("sni") or tunnel["server"]}
+        if p.get("fp"):
+            tls_settings["fingerprint"] = p["fp"]
+        stream = {"network": net, "security": "tls", "tlsSettings": tls_settings}
+        if net == "ws":
+            stream["wsSettings"] = {"path": p.get("path") or "/", "headers": {"Host": p.get("host") or tunnel["server"]}}
+        elif net == "grpc":
+            stream["grpcSettings"] = {"serviceName": p.get("serviceName") or ""}
         outbound = {
             "protocol": "trojan",
             "settings": {"servers": [{"address": tunnel["server"], "port": int(tunnel["port"]), "password": tunnel["password"]}]},
-            "streamSettings": {"network": "tcp", "security": "tls", "tlsSettings": {"serverName": p.get("sni") or tunnel["server"]}},
+            "streamSettings": stream,
         }
     elif kind == "shadowsocks":
         outbound = {
@@ -728,6 +761,53 @@ def set_default_tunnel(tunnel_id: Optional[str]) -> Dict[str, Any]:
     return {"ok": True, "default_tunnel_id": tunnel_id or None}
 
 
+def _launch_proxy_engine(
+    tunnel_id: str,
+    engine_name: str,
+    exe_path: str,
+    cfg: Dict[str, Any],
+    local_port: int,
+) -> Dict[str, Any]:
+    """Start sing-box/xray with continuous stderr draining so pipe buffers never deadlock."""
+    cfg_file = _tunnels_dir() / f"{tunnel_id}.json"
+    cfg_file.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    proc = subprocess.Popen(
+        [exe_path, "run", "-c", str(cfg_file)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        creationflags=_hidden_flags(),
+    )
+    err_lines: deque[str] = deque(maxlen=40)
+
+    def _drain_stderr() -> None:
+        assert proc.stderr is not None
+        try:
+            for raw_line in proc.stderr:
+                txt = raw_line.decode("utf-8", errors="ignore").rstrip()
+                if txt:
+                    err_lines.append(txt)
+        except Exception:
+            pass
+        finally:
+            try:
+                proc.stderr.close()
+            except OSError:
+                pass
+
+    drain_t = threading.Thread(target=_drain_stderr, daemon=True)
+    drain_t.start()
+
+    try:
+        proc.wait(timeout=0.4)
+        drain_t.join(timeout=0.3)
+        raise RuntimeError(f"{engine_name} failed to start: {' | '.join(err_lines)}")
+    except subprocess.TimeoutExpired:
+        pass
+
+    _ACTIVE_PROCS[tunnel_id] = {"proc": proc, "port": local_port, "engine": engine_name}
+    return {"ok": True, "id": tunnel_id, "local_proxy_url": f"http://127.0.0.1:{local_port}", "mode": engine_name}
+
+
 def start_tunnel(tunnel_id: str) -> Dict[str, Any]:
     st = load_state()
     tunnel = next((t for t in (st.get("tunnels") or []) if t.get("id") == tunnel_id), None)
@@ -762,40 +842,15 @@ def start_tunnel(tunnel_id: str) -> Dict[str, Any]:
             return {"ok": True, "id": tunnel_id, "local_proxy_url": None, "mode": "system-openvpn", "note": "System VPN started (requires admin/root for TUN)."}
 
         local_port = _find_free_port()
-        cfg_file = _tunnels_dir() / f"{tunnel_id}.json"
 
         # Prefer sing-box (handles VLESS, VMess, Trojan, SS, and WireGuard user-space!)
         if engines["sing_box"]["installed"]:
             cfg = _build_sing_box_config(tunnel, local_port)
-            cfg_file.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-            proc = subprocess.Popen(
-                [engines["sing_box"]["path"], "run", "-c", str(cfg_file)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                creationflags=_hidden_flags(),
-            )
-            time.sleep(0.4)
-            if proc.poll() is not None:
-                err = (proc.stderr.read() or b"").decode("utf-8", errors="ignore")
-                raise RuntimeError(f"sing-box failed to start: {err.strip()}")
-            _ACTIVE_PROCS[tunnel_id] = {"proc": proc, "port": local_port, "engine": "sing-box"}
-            return {"ok": True, "id": tunnel_id, "local_proxy_url": f"http://127.0.0.1:{local_port}", "mode": "sing-box"}
+            return _launch_proxy_engine(tunnel_id, "sing-box", engines["sing_box"]["path"], cfg, local_port)
 
         if engines["xray"]["installed"] and kind != "wireguard":
             cfg = _build_xray_config(tunnel, local_port)
-            cfg_file.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-            proc = subprocess.Popen(
-                [engines["xray"]["path"], "run", "-c", str(cfg_file)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                creationflags=_hidden_flags(),
-            )
-            time.sleep(0.4)
-            if proc.poll() is not None:
-                err = (proc.stderr.read() or b"").decode("utf-8", errors="ignore")
-                raise RuntimeError(f"xray failed to start: {err.strip()}")
-            _ACTIVE_PROCS[tunnel_id] = {"proc": proc, "port": local_port, "engine": "xray"}
-            return {"ok": True, "id": tunnel_id, "local_proxy_url": f"http://127.0.0.1:{local_port}", "mode": "xray"}
+            return _launch_proxy_engine(tunnel_id, "xray", engines["xray"]["path"], cfg, local_port)
 
         if kind == "wireguard" and engines["wireguard"]["installed"]:
             wg_file = _tunnels_dir() / f"{tunnel_id}.conf"

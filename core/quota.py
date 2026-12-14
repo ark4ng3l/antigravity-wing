@@ -201,11 +201,13 @@ def fetch_profile_quota(profile_name: str, timeout: int = 30) -> Dict[str, Any]:
     def _save(s: Dict[str, Any]) -> None:
         # Preserve last known good quota summary on transient error/timeout while flagging status
         prev = s["quota_cache"].get(profile_name)
-        if entry["status"] in ("timeout", "error") and prev and prev.get("status") == "ok":
+        has_prev_data = bool(prev and (prev.get("status") == "ok" or prev.get("stale_from_error")) and (prev.get("groups") or prev.get("summary")))
+        if entry["status"] in ("timeout", "error") and has_prev_data:
             entry["groups"] = prev.get("groups", [])
             entry["pools"] = prev.get("pools", {})
             entry["summary"] = prev.get("summary", {})
             entry["stale_from_error"] = True
+            entry["last_ok_at"] = prev.get("last_ok_at") or prev.get("fetched_at")
 
         s["quota_cache"][profile_name] = entry
         if entry["status"] == "ok":
@@ -282,8 +284,8 @@ def refresh_due_quotas(profile_names: List[str], max_workers: int = 4) -> Dict[s
     return {"checked": len(profile_names), "refreshed_profiles": due, "results": refreshed}
 
 
-def get_cached_quota(profile_name: str) -> Dict[str, Any]:
-    state = load_state()
+def get_cached_quota(profile_name: str, state: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    state = state if state is not None else load_state()
     entry = (state.get("quota_cache") or {}).get(profile_name)
     if not entry:
         return {"status": "unknown", "fetched_at": None, "groups": [], "pools": {}, "summary": {}, "is_due": True}

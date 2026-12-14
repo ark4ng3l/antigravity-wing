@@ -9,11 +9,35 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterator
+from typing import Any, Callable, Dict, Iterator
 
 from .paths import get_wing_data_dir
 
 _THREAD_LOCK = threading.RLock()
+_LISTENER_LOCK = threading.Lock()
+_STATE_LISTENERS: list[Callable[[], None]] = []
+
+
+def register_state_listener(cb: Callable[[], None]) -> None:
+    with _LISTENER_LOCK:
+        if cb not in _STATE_LISTENERS:
+            _STATE_LISTENERS.append(cb)
+
+
+def unregister_state_listener(cb: Callable[[], None]) -> None:
+    with _LISTENER_LOCK:
+        if cb in _STATE_LISTENERS:
+            _STATE_LISTENERS.remove(cb)
+
+
+def _notify_listeners() -> None:
+    with _LISTENER_LOCK:
+        listeners = list(_STATE_LISTENERS)
+    for cb in listeners:
+        try:
+            cb()
+        except Exception:
+            pass
 
 
 def _default_state() -> Dict[str, Any]:
@@ -134,6 +158,7 @@ def save_state(state: Dict[str, Any]) -> None:
         tmp = fp.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
         tmp.replace(fp)
+    _notify_listeners()
 
 
 def update_state(mutator) -> Dict[str, Any]:
@@ -151,7 +176,8 @@ def update_state(mutator) -> Dict[str, Any]:
         tmp = fp.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(base, indent=2, ensure_ascii=False), encoding="utf-8")
         tmp.replace(fp)
-        return base
+    _notify_listeners()
+    return base
 
 
 def utc_now_iso() -> str:
